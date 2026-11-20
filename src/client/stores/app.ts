@@ -206,14 +206,7 @@ export const useAppStore = defineStore(
   {
     persist: {
       key: 'toolbox-for-firefly-iii-settings',
-      pick: [
-        'themeId',
-        'darkMode',
-        'locale',
-        'navigationDrawer',
-        'navigationRail',
-        'aiDataSharingAcknowledged',
-      ],
+      pick: ['themeId', 'darkMode', 'locale', 'navigationRail', 'aiDataSharingAcknowledged'],
     },
   }
 );
