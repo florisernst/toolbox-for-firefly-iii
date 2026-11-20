@@ -142,6 +142,54 @@ function deposit(
   );
 }
 
+const PAYPAL_ACCOUNT = 'paypal';
+
+/** Transfer from the checking account into another asset account (e.g. PayPal) */
+function transfer(
+  id: string,
+  date: string,
+  amount: string,
+  destinationId: string = PAYPAL_ACCOUNT,
+  extra: Partial<FireflyTransactionSplit> = {}
+): FireflyTransaction {
+  return wrap(
+    id,
+    createSplit({
+      type: 'transfer',
+      date,
+      amount,
+      description: 'PayPal Europe S.a.r.l.',
+      source_id: ASSET_ACCOUNT,
+      source_name: 'Checking Account',
+      source_type: 'Asset account',
+      destination_id: destinationId,
+      destination_name: 'PayPal',
+      destination_type: 'Asset account',
+      ...extra,
+    })
+  );
+}
+
+const SAVINGS_ACCOUNT = 'savings';
+
+/** Transfer from the savings account into the checking account */
+function savingsTransfer(id: string, date: string, amount: string, description: string) {
+  return transfer(id, date, amount, ASSET_ACCOUNT, {
+    source_id: SAVINGS_ACCOUNT,
+    source_name: 'Tagesgeld',
+    destination_name: 'Checking Account',
+    description,
+  });
+}
+
+/** Payment booked on the PayPal asset account */
+function paypalPayment(id: string, date: string, amount: string, merchant: string) {
+  return withdrawal(id, date, amount, merchant, {
+    source_id: PAYPAL_ACCOUNT,
+    source_name: 'PayPal',
+  });
+}
+
 describe('LinkFinder', () => {
   let mockFireflyApi: any;
   let finder: LinkFinder;
@@ -414,6 +462,170 @@ describe('LinkFinder', () => {
 
       const result = await finder.findLinks(undefined, undefined, {
         detectors: ['refund', 'reference'],
+      });
+
+      expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('account funding detection', () => {
+    it('should link a payment with the later transfer funding the paying account', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-04', '25.00'),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].detectors).toEqual(['funding']);
+      expect(result[0].suggestedLinkType).toBe('Paid');
+      expect(result[0].original.journalId).toBe('1');
+      expect(result[0].related.journalId).toBe('2');
+      expect(result[0].confidenceBreakdown.accountFunding).toBeGreaterThan(0);
+      expect(result[0].confidenceBreakdown.uniqueAmount).toBeGreaterThan(0);
+    });
+
+    it('should accept a transfer on the same day and up to 10 days later', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-01', '25.00'),
+        paypalPayment('3', '2024-04-01', '12.34', 'eBay'),
+        transfer('4', '2024-04-11', '12.34'),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result.map((r) => [r.original.journalId, r.related.journalId]).sort()).toEqual([
+        ['1', '2'],
+        ['3', '4'],
+      ]);
+    });
+
+    it('should ignore transfers more than 10 days before or after the payment', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-12', '25.00'),
+        transfer('3', '2024-02-19', '25.00'),
+      ]);
+
+      expect(await finder.findLinks()).toHaveLength(0);
+    });
+
+    it('should link savings transferred ahead of a payment', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        transfer('1', '2024-02-10', '487.23', ASSET_ACCOUNT, {
+          source_id: SAVINGS_ACCOUNT,
+          source_name: 'Tagesgeld',
+          destination_name: 'Checking Account',
+          description: 'Umbuchung Tagesgeld',
+        }),
+        withdrawal('2', '2024-02-15', '487.23', 'HUK-COBURG'),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].detectors).toEqual(['funding']);
+      expect(result[0].original.journalId).toBe('2');
+      expect(result[0].related.journalId).toBe('1');
+      expect(result[0].matchReasons).toContain('Transferred 5 day(s) before');
+    });
+
+    it('should accept a similar amount when the transfer names the payment', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        savingsTransfer('1', '2024-02-10', '500.00', 'Grundsteuer 2024'),
+        withdrawal('2', '2024-02-15', '487.23', 'Stadt Musterstadt', {
+          description: 'Grundsteuer 1. Quartal Kassenzeichen 4711',
+        }),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].detectors).toEqual(['funding']);
+      expect(result[0].confidenceBreakdown.keywordMatch).toBeGreaterThan(0);
+      expect(result[0].matchReasons).toContain('Similar amount');
+    });
+
+    it('should match a word that is part of a compound word at the payment', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        savingsTransfer('1', '2024-02-10', '150.00', 'Hausrat'),
+        withdrawal('2', '2024-02-12', '143.80', 'Allianz Versicherungs-AG', {
+          description: 'Beitrag Hausratversicherung',
+        }),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].matchReasons).toContain('Transfer names the payment ("hausrat")');
+    });
+
+    it('should ignore a similar amount without a matching description', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        savingsTransfer('1', '2024-02-10', '500.00', 'Umbuchung Tagesgeld'),
+        withdrawal('2', '2024-02-15', '487.23', 'Stadt Musterstadt', {
+          description: 'Grundsteuer 1. Quartal',
+        }),
+      ]);
+
+      expect(await finder.findLinks()).toHaveLength(0);
+    });
+
+    it('should ignore ambiguous round amounts without a matching description', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        withdrawal('1', '2024-03-01', '500.00', 'Vermieter'),
+        withdrawal('2', '2024-03-03', '500.00', 'Autohaus'),
+        savingsTransfer('3', '2024-03-05', '500.00', 'Umbuchung'),
+      ]);
+
+      expect(await finder.findLinks()).toHaveLength(0);
+    });
+
+    it('should ignore transfers into a different account', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-03', '25.00', 'savings'),
+      ]);
+
+      expect(await finder.findLinks()).toHaveLength(0);
+    });
+
+    it('should ignore different amounts', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-03', '25.01'),
+      ]);
+
+      expect(await finder.findLinks()).toHaveLength(0);
+    });
+
+    it('should use each payment and transfer once, closest in time first', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '9.99', 'Spotify'),
+        paypalPayment('2', '2024-03-05', '9.99', 'Netflix'),
+        transfer('3', '2024-03-06', '9.99'),
+        transfer('4', '2024-03-08', '9.99'),
+      ]);
+
+      const result = await finder.findLinks();
+
+      expect(result.map((r) => [r.original.journalId, r.related.journalId]).sort()).toEqual([
+        ['1', '4'],
+        ['2', '3'],
+      ]);
+      expect(result.every((r) => r.confidenceBreakdown.uniqueAmount === 0)).toBe(true);
+    });
+
+    it('should not detect account funding when disabled', async () => {
+      mockFireflyApi.getAllTransactions.mockResolvedValue([
+        paypalPayment('1', '2024-03-01', '25.00', 'Steam'),
+        transfer('2', '2024-03-04', '25.00'),
+      ]);
+
+      const result = await finder.findLinks(undefined, undefined, {
+        detectors: ['refund', 'reimbursement', 'reference'],
       });
 
       expect(result).toHaveLength(0);

@@ -315,11 +315,12 @@ import { generateId } from '@shared/utils/id';
 /** Maximum links per create-bulk request (matches server validation) */
 const LINK_BATCH_SIZE = 100;
 
-const DETECTORS: LinkDetector[] = ['refund', 'reimbursement', 'reference', 'learned'];
+const DETECTORS: LinkDetector[] = ['refund', 'reimbursement', 'funding', 'reference', 'learned'];
 
 const DETECTOR_STYLES: Record<LinkCandidateSource, { color: string; icon: string }> = {
   refund: { color: 'deep-orange', icon: 'mdi-cash-refund' },
   reimbursement: { color: 'teal', icon: 'mdi-account-cash' },
+  funding: { color: 'indigo', icon: 'mdi-bank-transfer-in' },
   reference: { color: 'blue', icon: 'mdi-pound' },
   learned: { color: 'purple', icon: 'mdi-school' },
   manual: { color: 'grey', icon: 'mdi-hand-back-right' },
@@ -582,6 +583,13 @@ async function loadJournals() {
 }
 
 function suggestManualLinkType(original: LinkedJournal, related: LinkedJournal): string {
+  if (
+    original.split.type === 'withdrawal' &&
+    related.split.type === 'transfer' &&
+    related.split.destination_id === original.split.source_id
+  ) {
+    return resolveLinkType('Paid');
+  }
   if (original.split.type === 'withdrawal' && related.split.type === 'deposit') {
     const sameCounterparty =
       counterpartyOf(original).trim().toLowerCase() ===
@@ -617,6 +625,7 @@ function createManualLink() {
       sameAccount: 0,
       unusualAmount: 0,
       uniqueAmount: 0,
+      accountFunding: 0,
     },
   };
 
@@ -808,6 +817,11 @@ function getBreakdownItems(breakdown: LinkConfidenceBreakdown): BreakdownItem[] 
       max: 0.4,
     },
     { label: t('common.labels.amountMatch'), value: breakdown.amountMatch, max: 0.35 },
+    {
+      label: t('views.links.breakdown.accountFunding'),
+      value: breakdown.accountFunding,
+      max: 0.3,
+    },
     {
       label: t('views.links.breakdown.counterpartyMatch'),
       value: breakdown.counterpartyMatch,

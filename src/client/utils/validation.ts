@@ -258,6 +258,7 @@ export const LinkConfidenceBreakdownSchema = z.object({
   sameAccount: z.number(),
   unusualAmount: z.number(),
   uniqueAmount: z.number(),
+  accountFunding: z.number(),
 });
 
 const LinkedJournalSchema = z.object({
@@ -271,7 +272,9 @@ const LinkedJournalSchema = z.object({
  */
 export const LinkCandidateSchema = z.object({
   id: z.string(),
-  detectors: z.array(z.enum(['refund', 'reimbursement', 'reference', 'learned', 'manual'])),
+  detectors: z.array(
+    z.enum(['refund', 'reimbursement', 'funding', 'reference', 'learned', 'manual'])
+  ),
   original: LinkedJournalSchema,
   related: LinkedJournalSchema,
   suggestedLinkType: z.string(),

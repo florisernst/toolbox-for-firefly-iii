@@ -446,6 +446,7 @@
       "detectors": {
         "refund": "Erstattung",
         "reimbursement": "Auslagenerstattung",
+        "funding": "Kontoausgleich",
         "reference": "Gemeinsame Referenz",
         "learned": "Aus Verknüpfungen gelernt",
         "manual": "Manuell"
@@ -485,7 +486,8 @@
         "dateProximity": "Zeitabstand",
         "sameAccount": "Gleiches Konto",
         "unusualAmount": "Krummer Betrag",
-        "uniqueAmount": "Eindeutiger Betrag"
+        "uniqueAmount": "Eindeutiger Betrag",
+        "accountFunding": "Ausgleich des Zahlungskontos"
       }
     },
     "amazon": {

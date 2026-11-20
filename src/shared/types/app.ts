@@ -30,7 +30,7 @@ export interface DuplicateFinderOptions {
 }
 
 // Link Finder Types (finds related transactions to link in Firefly III)
-export type LinkDetector = 'refund' | 'reimbursement' | 'reference' | 'learned';
+export type LinkDetector = 'refund' | 'reimbursement' | 'funding' | 'reference' | 'learned';
 /** Where a link candidate comes from: an automatic detector or the user */
 export type LinkCandidateSource = LinkDetector | 'manual';
 
@@ -43,7 +43,8 @@ export interface LinkConfidenceBreakdown {
   dateProximity: number; // 10% max weight - shorter gap scores higher
   sameAccount: number; // 5% max weight - same asset account
   unusualAmount: number; // 15% max weight - non-round amount (reimbursements)
-  uniqueAmount: number; // 10% max weight - amount unique in time window (reimbursements)
+  uniqueAmount: number; // 10% max weight - amount unique in time window (reimbursements, funding)
+  accountFunding: number; // 30% max weight - transfer into the account that made the payment
 }
 
 export interface LinkedJournal {

@@ -446,6 +446,7 @@
       "detectors": {
         "refund": "Refund",
         "reimbursement": "Reimbursement",
+        "funding": "Account Funding",
         "reference": "Shared reference",
         "learned": "Learned from links",
         "manual": "Manual"
@@ -485,7 +486,8 @@
         "dateProximity": "Time Gap",
         "sameAccount": "Same Account",
         "unusualAmount": "Unusual Amount",
-        "uniqueAmount": "Unique Amount"
+        "uniqueAmount": "Unique Amount",
+        "accountFunding": "Funding of Paying Account"
       }
     },
     "amazon": {

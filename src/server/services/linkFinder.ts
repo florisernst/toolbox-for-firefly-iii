@@ -32,6 +32,12 @@ const PATTERN_DAY_TOLERANCE = 10;
 /** Allowed relative deviation from the amounts of a learned pattern */
 const PATTERN_ORIGINAL_AMOUNT_TOLERANCE = 0.2;
 const PATTERN_RELATED_AMOUNT_TOLERANCE = 0.1;
+/** Max. days between a payment and the transfer funding the paying account (before or after) */
+const FUNDING_MAX_DAYS = 10;
+/** Allowed relative deviation of the transfer amount when its description names the payment */
+const FUNDING_AMOUNT_TOLERANCE = 0.1;
+/** Min. length of a word in a transfer description to count as naming the payment */
+const FUNDING_MIN_WORD_LENGTH = 4;
 
 // Weights (summed and capped at 100%)
 const WEIGHTS = {
@@ -45,6 +51,7 @@ const WEIGHTS = {
   unusualAmount: 0.15,
   uniqueAmount: 0.1,
   learnedPattern: 0.4,
+  accountFunding: 0.3,
 } as const;
 
 /** Normalized (umlauts transliterated) keywords indicating a refund */
@@ -105,6 +112,36 @@ const COUNTERPARTY_STOPWORDS = new Set([
   'deutschland',
 ]);
 
+/** Normalized words too generic to tie a transfer description to a payment */
+const FUNDING_GENERIC_WORDS = new Set([
+  'umbuchung',
+  'uebertrag',
+  'uebertragung',
+  'ueberweisung',
+  'dauerauftrag',
+  'tagesgeld',
+  'tagesgeldkonto',
+  'girokonto',
+  'sparkonto',
+  'konto',
+  'zahlung',
+  'zahlungen',
+  'rechnung',
+  'betrag',
+  'beitrag',
+  'fuer',
+  'sepa',
+  'lastschrift',
+  'basislastschrift',
+  'mandat',
+  'mandatsreferenz',
+  'referenz',
+  'kundennummer',
+  'transfer',
+  'payment',
+  'paypal',
+]);
+
 const IGNORED_REFERENCE_VALUES = new Set(['NOTPROVIDED', 'NONE', 'NULL', 'UNDEFINED']);
 
 type ReferenceKind = keyof typeof WEIGHTS.reference;
@@ -125,6 +162,8 @@ interface JournalInfo {
   assetAccountId: string;
   hasRefundKeyword: boolean;
   hasReimbursementKeyword: boolean;
+  /** Normalized description and notes */
+  text: string;
   references: Reference[];
 }
 
@@ -149,6 +188,14 @@ interface LinkPattern {
   dayOffset: number;
 }
 
+/** A withdrawal and a transfer into its account that may fund it */
+interface FundingCandidate {
+  withdrawal: JournalInfo;
+  transfer: JournalInfo;
+  /** Word of the transfer description naming the payment, if any */
+  word: string | null;
+}
+
 /** Deposits and withdrawal amounts already assigned by an amount-based detector */
 interface AmountClaims {
   usedDeposits: Set<string>;
@@ -165,7 +212,7 @@ export interface CreateLinkRequest {
 export class LinkFinder {
   private readonly fireflyApi: FireflyApiClient;
   private readonly defaultOptions: Required<LinkFinderOptions> = {
-    detectors: ['refund', 'reimbursement', 'reference', 'learned'],
+    detectors: ['refund', 'reimbursement', 'funding', 'reference', 'learned'],
     maxDaysApart: 90,
     allowPartialAmount: true,
     minConfidence: 0.6,
@@ -233,6 +280,14 @@ export class LinkFinder {
         data: { current: 0, total: 0, message: 'Matching reimbursements...' },
       };
       this.detectReimbursements(journals, opts, claims, pairs);
+    }
+
+    if (opts.detectors.includes('funding')) {
+      yield {
+        type: 'progress',
+        data: { current: 0, total: 0, message: 'Matching account funding transfers...' },
+      };
+      this.detectFunding(journals, opts, pairs);
     }
 
     if (opts.detectors.includes('learned') && existingLinks.length > 0) {
@@ -488,6 +543,121 @@ export class LinkFinder {
       related: deposit,
       detector: 'reimbursement',
       linkType: 'Reimbursement',
+      breakdown,
+      reasons,
+      isPartial: false,
+    };
+  }
+
+  // ============ Account funding detection ============
+
+  /**
+   * Pairs withdrawals with a transfer into the paying account shortly before or after, e.g. a
+   * PayPal payment booked on a PayPal asset account and funded from the checking account a few
+   * days later, or savings moved to the checking account ahead of an annual insurance payment.
+   * The amount must match exactly, or roughly if the transfer description names the payment.
+   * Each withdrawal and each transfer is used at most once; the best (closest) pair wins.
+   */
+  private detectFunding(
+    journals: JournalInfo[],
+    opts: Required<LinkFinderOptions>,
+    out: ScoredPair[]
+  ): void {
+    const maxDays = Math.min(FUNDING_MAX_DAYS, opts.maxDaysApart);
+    const withdrawalsByAccount = new Map<string, JournalInfo[]>();
+    for (const withdrawal of journals.filter((j) => j.type === 'withdrawal')) {
+      const group = withdrawalsByAccount.get(withdrawal.assetAccountId) ?? [];
+      group.push(withdrawal);
+      withdrawalsByAccount.set(withdrawal.assetAccountId, group);
+    }
+
+    const candidates: FundingCandidate[] = [];
+    for (const transfer of journals.filter((j) => j.type === 'transfer')) {
+      const withdrawals = withdrawalsByAccount.get(transfer.journal.split.destination_id) ?? [];
+      for (const withdrawal of withdrawals) {
+        if (withdrawal.currency !== transfer.currency) continue;
+        if (Math.abs(transfer.day - withdrawal.day) > maxDays) continue;
+
+        const isExact = Math.abs(withdrawal.amount - transfer.amount) <= AMOUNT_EPSILON;
+        const word = namedPaymentWord(transfer, withdrawal);
+        const isSimilar = isWithin(transfer.amount, withdrawal.amount, FUNDING_AMOUNT_TOLERANCE);
+        if (isExact || (word && isSimilar)) candidates.push({ withdrawal, transfer, word });
+      }
+    }
+
+    const perWithdrawal = countCandidates(candidates, (c) => c.withdrawal.journal.journalId);
+    const perTransfer = countCandidates(candidates, (c) => c.transfer.journal.journalId);
+
+    const scored: ScoredPair[] = [];
+    for (const { withdrawal, transfer, word } of candidates) {
+      const isUnique =
+        perWithdrawal.get(withdrawal.journal.journalId) === 1 &&
+        perTransfer.get(transfer.journal.journalId) === 1;
+      const pair = this.scoreFunding(withdrawal, transfer, word, isUnique, maxDays);
+      if (pair) scored.push(pair);
+    }
+
+    scored.sort((a, b) => totalScore(b.breakdown) - totalScore(a.breakdown));
+    const usedWithdrawals = new Set<string>();
+    const usedTransfers = new Set<string>();
+    for (const pair of scored) {
+      if (totalScore(pair.breakdown) < opts.minConfidence) break;
+      const withdrawalId = pair.original.journal.journalId;
+      const transferId = pair.related.journal.journalId;
+      if (usedWithdrawals.has(withdrawalId) || usedTransfers.has(transferId)) continue;
+
+      usedWithdrawals.add(withdrawalId);
+      usedTransfers.add(transferId);
+      out.push(pair);
+    }
+  }
+
+  private scoreFunding(
+    withdrawal: JournalInfo,
+    transfer: JournalInfo,
+    word: string | null,
+    isUnique: boolean,
+    maxDays: number
+  ): ScoredPair | null {
+    const isExact = Math.abs(withdrawal.amount - transfer.amount) <= AMOUNT_EPSILON;
+    const isRound = Math.round(withdrawal.amount * 100) % 100 === 0;
+    // A round amount alone is too common on busy accounts to tie a transfer to a payment
+    if (isExact && isRound && !isUnique && !word) return null;
+
+    const breakdown = emptyBreakdown();
+    const reasons = ['Transfer into the paying account'];
+    breakdown.accountFunding = WEIGHTS.accountFunding;
+
+    if (isExact) {
+      breakdown.amountMatch = WEIGHTS.exactAmount;
+      reasons.push('Same amount');
+    } else {
+      breakdown.amountMatch = WEIGHTS.partialAmount;
+      reasons.push('Similar amount');
+    }
+
+    if (word) {
+      breakdown.keywordMatch = WEIGHTS.keyword;
+      reasons.push(`Transfer names the payment ("${word}")`);
+    }
+
+    if (isUnique) {
+      breakdown.uniqueAmount = WEIGHTS.uniqueAmount;
+      reasons.push('Unique amount in time window');
+    }
+
+    const offset = transfer.day - withdrawal.day;
+    const daysApart = Math.abs(offset);
+    breakdown.dateProximity = WEIGHTS.dateProximity * (1 - daysApart / (maxDays + 1));
+    reasons.push(
+      offset < 0 ? `Transferred ${daysApart} day(s) before` : `${daysApart} day(s) apart`
+    );
+
+    return {
+      original: withdrawal,
+      related: transfer,
+      detector: 'funding',
+      linkType: 'Paid',
       breakdown,
       reasons,
       isPartial: false,
@@ -839,6 +1009,7 @@ export class LinkFinder {
           assetAccountId: isDeposit ? split.destination_id : split.source_id,
           hasRefundKeyword: REFUND_KEYWORDS.some((k) => text.includes(k)),
           hasReimbursementKeyword: REIMBURSEMENT_KEYWORDS.some((k) => text.includes(k)),
+          text,
           references: extractReferences(split),
         });
       }
@@ -881,6 +1052,7 @@ function emptyBreakdown(): LinkConfidenceBreakdown {
     sameAccount: 0,
     unusualAmount: 0,
     uniqueAmount: 0,
+    accountFunding: 0,
   };
 }
 
@@ -920,6 +1092,46 @@ function groupByAmount(journals: JournalInfo[]): Map<string, JournalInfo[]> {
   return groups;
 }
 
+function countCandidates(
+  candidates: FundingCandidate[],
+  key: (candidate: FundingCandidate) => string
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const candidate of candidates) {
+    counts.set(key(candidate), (counts.get(key(candidate)) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * A distinctive word from the transfer description that also appears at the payment
+ * (counterparty or description), e.g. "grundsteuer" or "hausrat" in "hausratversicherung".
+ */
+function namedPaymentWord(transfer: JournalInfo, withdrawal: JournalInfo): string | null {
+  const split = transfer.journal.split;
+  const accountWords = new Set(
+    normalizeText(`${split.source_name ?? ''} ${split.destination_name ?? ''}`).split(/[^a-z0-9]+/)
+  );
+  const paymentText = `${withdrawal.counterparty} ${withdrawal.text}`;
+  const paymentWords = distinctiveWords(paymentText, accountWords);
+
+  for (const word of distinctiveWords(transfer.text, accountWords)) {
+    if (paymentText.includes(word) || paymentWords.some((p) => word.includes(p))) return word;
+  }
+  return null;
+}
+
+function distinctiveWords(text: string, excluded: Set<string>): string[] {
+  return [...new Set(text.split(/[^a-z0-9]+/))].filter(
+    (word) =>
+      word.length >= FUNDING_MIN_WORD_LENGTH &&
+      !/^\d+$/.test(word) &&
+      !FUNDING_GENERIC_WORDS.has(word) &&
+      !COUNTERPARTY_STOPWORDS.has(word) &&
+      !excluded.has(word)
+  );
+}
+
 function isWithin(value: number, reference: number, tolerance: number): boolean {
   return Math.abs(value - reference) <= reference * tolerance + AMOUNT_EPSILON;
 }
@@ -938,7 +1150,18 @@ function totalScore(breakdown: LinkConfidenceBreakdown): number {
 }
 
 function suggestLinkType(original: JournalInfo, related: JournalInfo): string {
-  return original.type === 'withdrawal' && related.type === 'deposit' ? 'Refund' : 'Related';
+  if (original.type === 'withdrawal' && related.type === 'deposit') return 'Refund';
+  if (isFundingTransfer(original, related)) return 'Paid';
+  return 'Related';
+}
+
+/** Whether `related` is a transfer into the account that paid `original` */
+function isFundingTransfer(original: JournalInfo, related: JournalInfo): boolean {
+  return (
+    original.type === 'withdrawal' &&
+    related.type === 'transfer' &&
+    related.journal.split.destination_id === original.assetAccountId
+  );
 }
 
 /** Calendar day index (ignores time of day and timezone offsets) */
