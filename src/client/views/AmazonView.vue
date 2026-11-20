@@ -349,6 +349,16 @@
           :loading="matching"
           @click="matchTransactions"
         />
+        <v-btn
+          v-if="currentStep === 4"
+          color="success"
+          prepend-icon="mdi-check-all"
+          :disabled="selection.selected.value.length === 0"
+          :loading="applying"
+          @click="applySelected"
+        >
+          {{ t('common.buttons.applySelected') }} ({{ selection.selected.value.length }})
+        </v-btn>
       </template>
     </WizardStepper>
   </div>
