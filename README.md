@@ -11,7 +11,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 
-Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via Amazon/PayPal exports and Klarna emails.
+Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via Amazon, PayPal and Klarna exports.
 
 > [!WARNING]
 > **AI-Generated Code Disclosure**
@@ -81,17 +81,37 @@ Adds merchant names, emails, and transaction IDs to Firefly III transactions usi
 
 ### Klarna Extender
 
-Adds shop, items and order numbers to payments made to Klarna, using a JSON export of the Klarna website, saved payment emails from Klarna (`.eml`, or `.msg` from Outlook; German emails only), or both. Forwarded emails work too, which covers purchases of other people. Bank transfers are matched by payment reference, direct debits and card payments by amount, date and shop, and refunds by the earlier payment. Points out references that were paid more than once.
+Adds shop, items, returns and order numbers to payments made to Klarna. It reads two kinds of files, which can be combined and uploaded several at once:
 
-The JSON export comes from a user script for [Tampermonkey](https://www.tampermonkey.net), which the toolbox serves at `/klarna-purchase-exporter.user.js`:
+- **JSON export of the Klarna website**, made with the included user script. It covers all purchases of a Klarna account, including instalments and card payments.
+- **Saved payment emails from Klarna** (`.eml`, or `.msg` from Outlook; German emails only). Forwarded emails work too, which covers purchases of other people.
 
-1. Click **Install user script** on the Klarna Extender page and confirm in Tampermonkey.
-2. Log in at <https://app.klarna.com/manage-payments>. If the page was already open, reload it.
-3. At the bottom left, choose a year (of the payment) or **All years** and click **Export purchases (JSON)**.
+#### Set up the export (once per browser)
 
-Tampermonkey updates the script from the toolbox after the toolbox itself was updated. For this, `APP_URL` or `CORS_ORIGINS` should contain the address you open the toolbox with.
+1. Install [Tampermonkey](https://www.tampermonkey.net). Chrome may also need **Allow User Scripts** switched on in the details of the extension.
+2. Open the Klarna Extender in the toolbox, click **Install user script** and confirm in Tampermonkey.
 
-The script only reads, and sends nothing anywhere except to Klarna. It uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
+The toolbox serves the script itself, at `/klarna-purchase-exporter.user.js`. When an update of the toolbox contains a new version of the script, Tampermonkey fetches it from there. For this, `APP_URL` or `CORS_ORIGINS` has to contain the address you open the toolbox with.
+
+#### Export your purchases
+
+1. Log in at <https://app.klarna.com/manage-payments>. If the page was already open, reload it.
+2. At the bottom left, choose a year or **All years**. The year is that of the payment, so instalments across two years appear in both.
+3. Click **Export purchases (JSON)** and wait for the download. It takes about half a second per purchase.
+
+#### Match the payments
+
+1. **Upload** the export, emails or both on the Klarna Extender page. Further uploads are added to the purchases already loaded.
+2. **Choose the date range** of the transactions to look at.
+3. **Match and review.** Every match shows its confidence and the new description and notes. Select the ones you want and click **Apply Selected**. Only then is something written to Firefly III: the description is replaced, the notes are added to existing ones, and the transaction is tagged so that it can be skipped next time.
+4. **Match the rest manually**, if needed, by linking one or more purchases to a transaction. Go back to the previous step to apply these matches.
+
+Bank transfers are matched by payment reference, direct debits and card payments by amount, date and shop, and refunds by the earlier payment. A warning shows other payments with the same reference, which can reveal purchases that were paid twice.
+
+Some shops do not tell Klarna what was bought. These purchases only add the shop and the order details.
+
+> [!NOTE]
+> The user script only reads, and sends nothing anywhere except to Klarna. The exported file contains personal data, so keep it private. The script uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
 
 ### CSV Importer
 
