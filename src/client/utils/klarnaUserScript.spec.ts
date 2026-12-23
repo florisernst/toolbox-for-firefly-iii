@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 // The user script is served as it is, so it is no module that could be imported
 const script = readFileSync('public/klarna-purchase-exporter.user.js', 'utf8');
 const scriptModule: { exports: any } = { exports: {} };
 new Function('module', script)(scriptModule);
-const { groupPayments, filterByYear, buildPurchase, parseAmountText } = scriptModule.exports;
+const { groupPayments, filterByYear, buildPurchase, parseAmountText, buildSavingsRows, toCsv } =
+  scriptModule.exports;
 
 describe('Klarna Purchase Exporter user script', () => {
   const payment = (order: number, date: string, amount: number, title = 'Example Shop') => ({
@@ -162,5 +163,73 @@ describe('Klarna Purchase Exporter user script', () => {
     assert.equal(parseAmountText('€2,511.99'), 2511.99);
     assert.equal(parseAmountText('170 €'), 170);
     assert.equal(parseAmountText(undefined), null);
+  });
+
+  describe('savings accounts', () => {
+    const IBAN = 'DE00 1000 0000 0000 0000 01';
+    const node = (krn: string, date: string, value: number, otherParty: object, extra = {}) => ({
+      __typename: 'IncomingSEPATransfer',
+      krn,
+      createdAt: `${date}T10:00:00Z`,
+      amount: { value, currency: 'EUR' },
+      otherParty,
+      ...extra,
+    });
+    const klarna = { id: 'klarna-other-party', name: 'Klarna' };
+    const pool = { __typename: 'PoolTransaction' };
+    const accounts = [
+      {
+        id: 'pot',
+        name: 'Holiday',
+        iban: 'DE01',
+        nodes: [
+          node('4', '2026-01-05', -5000, { id: 'main', name: 'Hauptkonto' }, pool),
+          node('3', '2026-01-01', -27, klarna, { depositTaxCategory: 'SURCHARGE_TAX' }),
+          node('2', '2026-01-01', 512, klarna, {
+            __typename: 'DepositFlexibleCapitalizationTransaction',
+          }),
+          node(
+            '1',
+            '2025-12-01',
+            10000,
+            { id: IBAN, name: 'Me' },
+            { referenceMessage: 'Rate "1"' }
+          ),
+        ],
+      },
+      {
+        id: 'main',
+        isMain: true,
+        name: 'Hauptkonto',
+        iban: 'DE02',
+        nodes: [node('5', '2026-01-05', 5000, { id: 'pot', name: 'Holiday' }, pool)],
+      },
+    ];
+    const toLocalDate = (timestamp: string) => timestamp.slice(0, 10);
+    const ids = (options: object) =>
+      buildSavingsRows(accounts, { toLocalDate, ...options }).map((row: any) => row.id);
+
+    it('lists transfers between the accounts once', () => {
+      expect(ids({})).toEqual(['1', '3', '2', '4']);
+      const last = buildSavingsRows(accounts, { toLocalDate }).at(-1);
+      expect(last).toMatchObject({ otherName: 'Klarna Girokonto', otherIban: 'DE02', amount: -50 });
+    });
+
+    it('filters by year and leaves out accounts that are imported themselves', () => {
+      expect(ids({ year: '2025' })).toEqual(['1']);
+      expect(ids({ excludedIbans: [IBAN.toLowerCase()] })).toEqual(['3', '2', '4']);
+    });
+
+    it('writes CSV', () => {
+      const lines = toCsv(buildSavingsRows(accounts, { toLocalDate })).split('\n');
+      expect(lines[0]).toBe(
+        'date,amount,currency,description,account_name,account_iban,opposing_name,opposing_iban,external_id'
+      );
+      expect(lines[1]).toBe(
+        '"2025-12-01","100.00","EUR","Rate ""1""","Holiday","DE01","Me","DE00100000000000000001","1"'
+      );
+      expect(lines[2]).toContain('"-0.27","EUR","Solidaritätszuschlag"');
+      expect(lines[3]).toContain('"5.12","EUR","Zinsen"');
+    });
   });
 });

@@ -110,8 +110,19 @@ Bank transfers are matched by payment reference, direct debits and card payments
 
 Some shops do not tell Klarna what was bought. These purchases only add the shop and the order details.
 
+#### Savings accounts
+
+The user script can also export the savings accounts at Klarna, together with the Klarna current account that withdrawals go through. These are new transactions, so the file is a CSV for the Firefly III Data Importer or the [CSV Importer](#csv-importer), not for the Klarna Extender.
+
+1. Open **Karten & Konten** on the Klarna website and confirm your identity there.
+2. At the bottom left, choose a year or **All years**.
+3. If you import the statements of another bank account as well, enter its IBAN. Transfers with it are left out, because they would appear twice.
+4. Click **Export savings (CSV)**.
+
+The amount is negative for outgoing payments. Transfers between the Klarna accounts are listed once, on the side that pays. If the accounts exist in Firefly III with their IBANs, transfers can be recognized by the columns `account_iban` and `opposing_iban`. The column `external_id` identifies a transaction, so that it is not imported again.
+
 > [!NOTE]
-> The user script only reads, and sends nothing anywhere except to Klarna. The exported file contains personal data, so keep it private. The script uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
+> The user script only reads, and sends nothing anywhere except to Klarna. The exported files contain personal data, so keep them private. The script uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
 
 ### CSV Importer
 

@@ -1,18 +1,20 @@
 // ==UserScript==
 // @name         Klarna Purchase Exporter
 // @namespace    klarna-purchase-exporter
-// @version      1.1.0
-// @description  Saves your own Klarna purchases and payments as a JSON file. Not affiliated with Klarna.
+// @version      1.2.0
+// @description  Saves your own Klarna purchases (JSON) and savings accounts (CSV). Not affiliated with Klarna.
 // @match        https://app.klarna.com/*
 // @run-at       document-start
 // @noframes
 // @sandbox      raw
 // @grant        unsafeWindow
 // @grant        GM_registerMenuCommand
+// @grant        GM_getValue
+// @grant        GM_setValue
 // ==/UserScript==
 
 // Raise @version with every change, otherwise installed scripts are not updated.
-/* global module, unsafeWindow, GM_registerMenuCommand */
+/* global module, unsafeWindow, GM_registerMenuCommand, GM_getValue, GM_setValue */
 
 /**
  * Repeats the read requests that the Klarna website itself makes, with the headers of the
@@ -159,8 +161,95 @@
     return Number(value);
   }
 
+  const TAXES = {
+    CAPITAL_GAINS_TAX: 'Kapitalertragsteuer',
+    SURCHARGE_TAX: 'Solidaritätszuschlag',
+    CHURCH_TAX: 'Kirchensteuer',
+  };
+
+  const MAIN_ACCOUNT_NAME = 'Klarna Girokonto';
+
+  const normalizeIban = (iban) => (iban ?? '').replace(/\s/g, '').toUpperCase();
+
+  function describeTransaction(node) {
+    const category = node.depositTaxCategory ?? '';
+    if (category) {
+      const tax = TAXES[category.replace(/_REFUND$/, '')] ?? category;
+      return category.endsWith('_REFUND') ? `${tax} (Erstattung)` : tax;
+    }
+    if (node.__typename === 'DepositFlexibleCapitalizationTransaction') return 'Zinsen';
+    if (node.__typename === 'PoolTransaction') return node.personalNote || 'Umbuchung';
+    return node.referenceMessage || node.otherParty?.name || node.__typename;
+  }
+
+  /**
+   * One row per transaction. A transfer between two of the accounts is listed by both of them,
+   * but becomes a single row, on the side that pays.
+   *
+   * @param accounts {id, isMain, name, iban, nodes} with the transactions as nodes
+   * @param excludedIbans Accounts whose own statements already contain the transfers
+   */
+  function buildSavingsRows(accounts, { year, excludedIbans = [], toLocalDate }) {
+    const byId = new Map(accounts.map((account) => [account.id, account]));
+    const nameOf = (account) => (account.isMain ? MAIN_ACCOUNT_NAME : account.name);
+    const excluded = new Set(excludedIbans.map(normalizeIban));
+
+    return accounts
+      .flatMap((account) =>
+        account.nodes.map((node) => {
+          const other = byId.get(node.otherParty?.id);
+          // The ID of another bank account is its IBAN
+          const isBankAccount = /^[A-Z]{2}\d{2}[A-Z0-9 ]{10,}$/i.test(node.otherParty?.id ?? '');
+          return {
+            date: toLocalDate(node.createdAt),
+            amount: node.amount.value / 100,
+            currency: node.amount.currency,
+            description: describeTransaction(node),
+            account: nameOf(account),
+            accountIban: normalizeIban(account.iban),
+            otherName: other ? nameOf(other) : (node.otherParty?.name ?? ''),
+            otherIban: normalizeIban(other?.iban ?? (isBankAccount ? node.otherParty.id : '')),
+            id: node.krn,
+            isInternal: !!other,
+          };
+        })
+      )
+      .filter((row) => !year || row.date.startsWith(`${year}-`))
+      .filter((row) => (row.isInternal ? row.amount < 0 : !excluded.has(row.otherIban)))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  const CSV_COLUMNS = {
+    date: 'date',
+    amount: 'amount',
+    currency: 'currency',
+    description: 'description',
+    account: 'account_name',
+    accountIban: 'account_iban',
+    otherName: 'opposing_name',
+    otherIban: 'opposing_iban',
+    id: 'external_id',
+  };
+
+  function toCsv(rows) {
+    const quote = (value) => `"${String(value).replace(/"/g, '""')}"`;
+    const lines = rows.map((row) =>
+      Object.keys(CSV_COLUMNS).map((key) =>
+        quote(key === 'amount' ? row.amount.toFixed(2) : row[key])
+      )
+    );
+    return [Object.values(CSV_COLUMNS), ...lines].map((line) => `${line.join(',')}\n`).join('');
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { groupPayments, filterByYear, buildPurchase, parseAmountText };
+    module.exports = {
+      groupPayments,
+      filterByYear,
+      buildPurchase,
+      parseAmountText,
+      buildSavingsRows,
+      toCsv,
+    };
     return;
   }
 
@@ -171,6 +260,36 @@
   const page = unsafeWindow;
   const FEATURE = 'post_purchase_bff/post-purchase/feature';
   const PAUSE_MS = 250;
+  const TRANSACTIONS_PER_PAGE = 100;
+
+  const TRANSACTION_FIELDS = `
+    __typename
+    iban
+    name
+    transactionConnection(first: $first, after: $after) {
+      edges {
+        node {
+          __typename
+          krn
+          createdAt
+          otherParty { __typename id name }
+          amount { value currency }
+          ... on IncomingSEPATransfer { referenceMessage }
+          ... on OutgoingSEPATransfer { referenceMessage }
+          ... on PoolTransaction { personalNote }
+          ... on DepositTaxTransaction { depositTaxCategory }
+        }
+      }
+      pageInfo { endCursor hasNextPage }
+    }`;
+  const TRANSACTIONS_QUERY = `
+    query GetTransactions($id: ID!, $first: Int = 20, $after: String) {
+      account(id: $id) {
+        ... on PoolAccount {${TRANSACTION_FIELDS}}
+        ... on CurrentAccount {${TRANSACTION_FIELDS}}
+      }
+    }`;
+
   let session = null;
   let running = false;
 
@@ -218,7 +337,7 @@
 
   async function load(path, options = {}) {
     for (let attempt = 1; ; attempt++) {
-      const response = await originalFetch.call(page, `${session.prefix}${FEATURE}/${path}`, {
+      const response = await originalFetch.call(page, `${session.prefix}${path}`, {
         ...options,
         credentials: 'include',
         headers: {
@@ -254,60 +373,112 @@
     };
   }
 
-  function download(data, year) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  function download(name, extension, type, content, year) {
+    const blob = new Blob([content], { type });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `klarna-purchases-${year ? `${year}-exported-` : ''}${toLocalDate(Date.now())}.json`;
+    const today = toLocalDate(Date.now());
+    link.download = `${name}-${year ? `${year}-exported-` : ''}${today}.${extension}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
 
-  async function run(year) {
+  async function loadAccount(id) {
+    const nodes = [];
+    let account;
+    let after;
+    do {
+      const { data } = await load('consumer_banking_bff/v1/graphql/transactions/', {
+        method: 'POST',
+        body: JSON.stringify({
+          operationName: 'GetTransactions',
+          query: TRANSACTIONS_QUERY,
+          variables: { id, first: TRANSACTIONS_PER_PAGE, after },
+        }),
+      });
+      account = data?.account;
+      if (!account?.transactionConnection) throw new Error('An account could not be read.');
+      const { edges, pageInfo } = account.transactionConnection;
+      nodes.push(...edges.map((edge) => edge.node));
+      after = pageInfo.hasNextPage ? pageInfo.endCursor : undefined;
+      await wait(PAUSE_MS);
+    } while (after);
+    return { id, isMain: account.__typename === 'CurrentAccount', ...account, nodes };
+  }
+
+  async function exportSavings(year, status) {
+    status.show('Klarna export: reading the savings accounts …');
+    const { pools = [] } = await load('consumer_banking_smart_savings_bff/v1/pools-overview').catch(
+      () => {
+        throw new Error('Please confirm your identity under “Karten & Konten” and try again.');
+      }
+    );
+    const accounts = [];
+    for (const { accountId } of pools) accounts.push(await loadAccount(accountId));
+
+    // The current account is only known from transfers to and from it
+    const main = accounts
+      .flatMap((account) => account.nodes)
+      .find((node) => node.otherParty?.__typename === 'CurrentAccount');
+    if (main) accounts.push(await loadAccount(main.otherParty.id));
+
+    const excludedIbans = ibanInput.value.split(/[,;]/).filter((iban) => iban.trim());
+    const rows = buildSavingsRows(accounts, { year, excludedIbans, toLocalDate });
+    if (rows.length === 0) throw new Error(`No transactions found${year ? ` in ${year}` : ''}.`);
+    download('klarna-savings', 'csv', 'text/csv', toCsv(rows), year);
+    return `${rows.length} transactions of ${accounts.length} accounts saved.`;
+  }
+
+  async function exportPurchases(year, status) {
+    status.show('Klarna export: reading the payment history …');
+    const completed = await load(`${FEATURE}/manage-payments/v1/completed`, {
+      method: 'POST',
+      body: '{}',
+    });
+    const active = await load(`${FEATURE}/manage-payments/v1/active`);
+    const groups = filterByYear(groupPayments(completed, active), year);
+    if (groups.length === 0) throw new Error(`No payments found${year ? ` in ${year}` : ''}.`);
+
+    const purchases = [];
+    const failed = [];
+    for (const [index, group] of groups.entries()) {
+      status.show(`Klarna export: purchase ${index + 1} of ${groups.length} …`);
+      const query = new URLSearchParams({ source: 'internal' });
+      if (group.captureKrn) query.set('captureKrn', group.captureKrn);
+      try {
+        const detail = await load(
+          `${FEATURE}/transaction-detail/v2/${encodeURIComponent(group.transactionKrn)}/initial-data?${query}`
+        );
+        purchases.push(buildPurchase(group, detail, toLocalDate));
+      } catch (error) {
+        failed.push({ id: group.transactionKrn, merchant: group.merchant, error: error.message });
+      }
+      await wait(PAUSE_MS);
+    }
+
+    const data = {
+      format: 'klarna-purchases',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      year: year ? Number(year) : null,
+      historyComplete: completed.is_complete !== false,
+      purchases,
+      failed,
+    };
+    download('klarna-purchases', 'json', 'application/json', JSON.stringify(data, null, 2), year);
+    return (
+      `${purchases.length} purchases saved` +
+      (failed.length ? `, ${failed.length} could not be read.` : '.')
+    );
+  }
+
+  async function run(year, exporter) {
     const status = createStatus();
     try {
       if (!session) {
         throw new Error('Please log in to Klarna, reload this page and try again.');
       }
-      status.show('Klarna export: reading the payment history …');
-      const completed = await load('manage-payments/v1/completed', { method: 'POST', body: '{}' });
-      const active = await load('manage-payments/v1/active');
-      const groups = filterByYear(groupPayments(completed, active), year);
-      if (groups.length === 0) throw new Error(`No payments found${year ? ` in ${year}` : ''}.`);
-
-      const purchases = [];
-      const failed = [];
-      for (const [index, group] of groups.entries()) {
-        status.show(`Klarna export: purchase ${index + 1} of ${groups.length} …`);
-        const query = new URLSearchParams({ source: 'internal' });
-        if (group.captureKrn) query.set('captureKrn', group.captureKrn);
-        try {
-          const detail = await load(
-            `transaction-detail/v2/${encodeURIComponent(group.transactionKrn)}/initial-data?${query}`
-          );
-          purchases.push(buildPurchase(group, detail, toLocalDate));
-        } catch (error) {
-          failed.push({ id: group.transactionKrn, merchant: group.merchant, error: error.message });
-        }
-        await wait(PAUSE_MS);
-      }
-
-      download(
-        {
-          format: 'klarna-purchases',
-          version: 1,
-          exportedAt: new Date().toISOString(),
-          year: year ? Number(year) : null,
-          historyComplete: completed.is_complete !== false,
-          purchases,
-          failed,
-        },
-        year
-      );
-      status.show(
-        `Klarna export: ${purchases.length} purchases saved` +
-          (failed.length ? `, ${failed.length} could not be read.` : '.')
-      );
+      status.show(`Klarna export: ${await exporter(year, status)}`);
       status.close(10_000);
     } catch (error) {
       status.show(`Klarna export failed: ${error.message}`);
@@ -316,7 +487,8 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Starting the export: from the Tampermonkey menu, or with the button on the payments pages
+  // Starting the export: from the Tampermonkey menu, or with the button on the pages of
+  // payments and accounts
   // ---------------------------------------------------------------------------------------------
 
   const YEARS_OFFERED = 10;
@@ -340,28 +512,51 @@
     yearSelect.append(new Option(String(year), String(year)));
   }
 
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = 'Export purchases (JSON)';
-  button.style.cssText = `${controlStyle};font-weight:600`;
-  button.addEventListener('click', start);
-  panel.append(yearSelect, button);
+  const purchasesButton = createButton('Export purchases (JSON)', exportPurchases);
+  const savingsButton = createButton('Export savings (CSV)', exportSavings);
 
-  async function start() {
+  const ibanInput = document.createElement('input');
+  ibanInput.style.cssText = `${controlStyle};width:260px;cursor:text`;
+  ibanInput.placeholder = 'Leave out transfers with IBAN(s)';
+  ibanInput.title =
+    'Accounts whose own statements you import as well. Their transfers would appear twice.';
+  ibanInput.value = GM_getValue('excludedIbans', '');
+  ibanInput.addEventListener('change', () => GM_setValue('excludedIbans', ibanInput.value));
+
+  function createButton(label, exporter) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.style.cssText = `${controlStyle};font-weight:600`;
+    button.addEventListener('click', () => start(exporter));
+    return button;
+  }
+
+  async function start(exporter) {
     if (running) return;
     running = true;
-    button.disabled = yearSelect.disabled = true;
-    await run(yearSelect.value);
-    button.disabled = yearSelect.disabled = false;
+    const controls = [yearSelect, ibanInput, purchasesButton, savingsButton];
+    for (const control of controls) control.disabled = true;
+    await run(yearSelect.value, exporter);
+    for (const control of controls) control.disabled = false;
     running = false;
   }
 
   // The website changes pages without loading them anew
+  let shownPage = null;
   setInterval(() => {
-    const isPayments = location.pathname.startsWith('/manage-payments');
-    if (isPayments && !panel.isConnected) document.body?.append(panel);
-    if (!isPayments && panel.isConnected) panel.remove();
+    const page = location.pathname.match(/^\/(manage-payments|wallet-home)/)?.[1] ?? null;
+    if (page === shownPage && (!page || panel.isConnected)) return;
+    shownPage = page;
+    panel.remove();
+    if (!page) return;
+    panel.replaceChildren(
+      yearSelect,
+      ...(page === 'manage-payments' ? [purchasesButton] : [ibanInput, savingsButton])
+    );
+    document.body?.append(panel);
   }, 1000);
 
-  GM_registerMenuCommand('Export purchases (JSON)', start);
+  GM_registerMenuCommand('Export purchases (JSON)', () => start(exportPurchases));
+  GM_registerMenuCommand('Export savings (CSV)', () => start(exportSavings));
 })();
