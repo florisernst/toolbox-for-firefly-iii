@@ -313,7 +313,7 @@
 
                     <v-divider class="my-3" />
 
-                    <div class="text-subtitle-2 mb-1">{{ t('views.paypal.newDescription') }}:</div>
+                    <div class="text-subtitle-2 mb-1">{{ t('common.labels.newDescription') }}:</div>
                     <v-text-field
                       v-model="customDescriptions[result.transactionId]"
                       density="compact"
@@ -322,7 +322,7 @@
                       class="mb-3"
                     />
 
-                    <div class="text-subtitle-2 mb-1">{{ t('views.paypal.newNotes') }}:</div>
+                    <div class="text-subtitle-2 mb-1">{{ t('common.labels.newNotes') }}:</div>
                     <v-textarea
                       v-model="customNotes[result.transactionId]"
                       density="compact"
@@ -604,7 +604,7 @@ const stepLoading = computed(() => {
 const nextButtonText = computed(() => {
   switch (currentStep.value) {
     case 1:
-      return t('views.paypal.buttons.configureDateRange');
+      return t('common.buttons.configureDateRange');
     case 2:
       return t('common.buttons.matchTransactions');
     case 3:
@@ -629,7 +629,7 @@ const statusMessage = computed(() => {
   }
 
   if ((currentStep.value === 3 || currentStep.value === 4) && matchResults.value.length > 0) {
-    return t('views.paypal.messages.matchesFound', {
+    return t('common.messages.matchesFound', {
       matches: matchedCount.value,
       total: matchResults.value.length,
     });
@@ -830,7 +830,7 @@ async function matchTransactions() {
       );
     } else if (matchedCount.value > 0) {
       showSnackbar(
-        t('views.paypal.messages.matchesFound', {
+        t('common.messages.matchesFound', {
           matches: matchedCount.value,
           total: matchResults.value.length,
         }),
@@ -888,11 +888,11 @@ async function applySelected() {
 
     showSnackbar(
       result.failed.length > 0
-        ? t('views.paypal.messages.descriptionsUpdatedWithFailed', {
+        ? t('common.messages.descriptionsUpdatedWithFailed', {
             successful: result.successful.length,
             failed: result.failed.length,
           })
-        : t('views.paypal.messages.descriptionsUpdated', { successful: result.successful.length }),
+        : t('common.messages.descriptionsUpdated', { successful: result.successful.length }),
       result.failed.length > 0 ? 'warning' : 'success'
     );
 
@@ -933,7 +933,7 @@ function getPayPalBreakdownItems(breakdown: PayPalConfidenceBreakdown): Breakdow
       max: 0.7,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.amountMatch'),
+      label: t('common.confidenceBreakdown.amountMatch'),
       value: breakdown.amountMatch,
       max: 0.3,
     },
@@ -943,12 +943,12 @@ function getPayPalBreakdownItems(breakdown: PayPalConfidenceBreakdown): Breakdow
       max: 0.1,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.dateProximity'),
+      label: t('common.confidenceBreakdown.dateProximity'),
       value: breakdown.dateProximity,
       max: 0.1,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.nameMatch'),
+      label: t('common.confidenceBreakdown.nameMatch'),
       value: breakdown.nameMatch,
       max: 0.05,
     },

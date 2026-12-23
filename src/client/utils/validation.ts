@@ -428,6 +428,58 @@ export const PayPalMatchResultSchema = z.object({
 
 export type ValidatedPayPalMatchResult = z.infer<typeof PayPalMatchResultSchema>;
 
+/**
+ * Klarna match result from stream
+ */
+export const KlarnaOrderSchema = z.object({
+  id: z.string(),
+  reference: z.string().optional(),
+  merchant: z.string(),
+  total: z.number(),
+  amountsDue: z.array(z.number()),
+  currency: z.string(),
+  orderDate: z.string().optional(),
+  updatedAt: z.string().optional(),
+  payments: z
+    .array(z.object({ date: z.string(), amount: z.number(), paid: z.boolean() }))
+    .optional(),
+  klarnaOrderReference: z.string().optional(),
+  merchantOrderReference: z.string().optional(),
+  items: z.array(
+    z.object({ title: z.string(), amount: z.number(), returned: z.boolean().optional() })
+  ),
+  shipping: z.number().optional(),
+  discount: z.number().optional(),
+  returns: z.number().optional(),
+  fees: z.number().optional(),
+});
+
+export const KlarnaMatchResultSchema = z.object({
+  transactionId: z.string(),
+  transaction: FireflyTransactionSplitSchema,
+  matchedOrders: z.array(KlarnaOrderSchema),
+  matchConfidence: z.number(),
+  confidenceBreakdown: z
+    .object({
+      referenceMatch: z.number(),
+      amountMatch: z.number(),
+      dateProximity: z.number(),
+      nameMatch: z.number(),
+    })
+    .optional(),
+  relatedPayments: z.array(
+    z.object({
+      transactionId: z.string(),
+      date: z.string(),
+      amount: z.number(),
+      currency: z.string(),
+    })
+  ),
+  suggestedDescription: z.string(),
+  suggestedNotes: z.string(),
+  matchMethod: z.enum(['automatic', 'manual']).optional(),
+});
+
 // =============================================================================
 // Tool Status Schema
 // =============================================================================

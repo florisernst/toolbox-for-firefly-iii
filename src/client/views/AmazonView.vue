@@ -32,18 +32,18 @@
             <v-card-title class="d-flex align-center justify-space-between py-2">
               <div class="d-flex align-center">
                 <v-icon class="mr-2">mdi-package-variant</v-icon>
-                {{ t('views.amazon.ordersPreview') }}
+                {{ t('common.labels.ordersPreview') }}
               </div>
               <v-chip v-if="loadedOrders.length > 0" size="small" color="success" variant="tonal">
                 <v-icon start size="small">mdi-package</v-icon>
-                {{ t('views.amazon.ordersCount', { count: loadedOrders.length }) }}
+                {{ t('common.labels.countOrders', { count: loadedOrders.length }) }}
               </v-chip>
             </v-card-title>
             <v-card-text>
               <EmptyState
                 v-if="loadedOrders.length === 0"
                 icon="mdi-package-variant-closed"
-                :title="t('views.amazon.noOrdersLoaded')"
+                :title="t('common.messages.noOrdersLoaded')"
                 :subtitle="t('views.amazon.uploadFileToPreview')"
               />
               <template v-else>
@@ -53,7 +53,7 @@
                       <tr>
                         <th>{{ t('views.amazon.orderID') }}</th>
                         <th>{{ t('common.labels.date') }}</th>
-                        <th>{{ t('views.amazon.items') }}</th>
+                        <th>{{ t('common.labels.items') }}</th>
                         <th class="text-right">{{ t('common.labels.amount') }}</th>
                         <th>{{ t('common.labels.status') }}</th>
                       </tr>
@@ -577,7 +577,7 @@ const nextButtonText = computed(() => {
 const statusMessage = computed(() => {
   if (currentStep.value === 1) {
     return loadedOrders.value.length > 0
-      ? t('views.amazon.ordersCount', { count: loadedOrders.value.length })
+      ? t('common.labels.countOrders', { count: loadedOrders.value.length })
       : '';
   }
 

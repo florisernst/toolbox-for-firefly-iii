@@ -4,6 +4,7 @@ export { SubscriptionFinder } from './subscriptionFinder.js';
 export { AISuggestionService } from './aiSuggestions.js';
 export { AmazonOrderExtender } from './amazonExtender.js';
 export { PayPalExtender } from './paypalExtender.js';
+export { KlarnaExtender } from './klarnaExtender.js';
 export { getFinTSBankIndex, preloadFinTSBankIndex } from './fintsBankIndex.js';
 export {
   getStoredSystemId,
@@ -28,6 +29,7 @@ export {
 export {
   getAmazonExtenderStore,
   getPayPalExtenderStore,
+  getKlarnaExtenderStore,
   getFinTSClientStore,
   getFinTSDialogStateStore,
   trackTransactionCacheSession,

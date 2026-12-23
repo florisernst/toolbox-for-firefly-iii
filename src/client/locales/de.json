@@ -48,7 +48,8 @@
       "confirmImport": "Import bestätigen",
       "manualMatching": "Manuelle Zuordnung",
       "createManualMatch": "Manuelle Zuordnung erstellen",
-      "removeManualMatch": "Manuelle Zuordnung entfernen"
+      "removeManualMatch": "Manuelle Zuordnung entfernen",
+      "configureDateRange": "Datumsbereich konfigurieren"
     },
     "labels": {
       "username": "Benutzername",
@@ -129,7 +130,12 @@
       "previewRowNumber": "Vorschauzeile {row}",
       "enterTan": "TAN eingeben",
       "search": "Suchen",
-      "manualMatch": "Manuelle Zuordnung"
+      "manualMatch": "Manuelle Zuordnung",
+      "ordersPreview": "Bestellvorschau",
+      "countOrders": "{count} Bestellungen",
+      "items": "Artikel",
+      "newDescription": "Neue Beschreibung",
+      "newNotes": "Neue Notizen"
     },
     "messages": {
       "fetching": "Wird abgerufen...",
@@ -147,6 +153,7 @@
       "readyToMatch": "Bereit zur Zuordnung",
       "matchingTransaction": "Ordne Transaktion {current} von {total} zu...",
       "clickToMatchPaypal": "Klicken Sie auf 'Transaktionen zuordnen', um Übereinstimmungen zwischen Ihrer PayPal-Aktivität und Firefly-Transaktionen zu finden",
+      "clickToMatchKlarna": "Klicken Sie auf 'Transaktionen zuordnen', um Übereinstimmungen zwischen Ihren Klarna-Bestellungen und Firefly-Transaktionen zu finden",
       "noDataToPreview": "Keine Daten zur Vorschau",
       "noPreviewAvailable": "Keine Vorschau verfügbar",
       "importComplete": "Import abgeschlossen",
@@ -155,7 +162,11 @@
       "pleaseConfirmInBankingApp": "Bitte bestätigen Sie in Ihrer Banking-App",
       "processing": "Wird verarbeitet...",
       "noSearchResults": "Keine passenden Einträge gefunden",
-      "tryDifferentSearch": "Versuchen Sie einen anderen Suchbegriff."
+      "tryDifferentSearch": "Versuchen Sie einen anderen Suchbegriff.",
+      "noOrdersLoaded": "Keine Bestellungen geladen",
+      "matchesFound": "{matches} Übereinstimmungen von {total} Transaktionen gefunden",
+      "descriptionsUpdated": "{successful} Beschreibungen aktualisiert",
+      "descriptionsUpdatedWithFailed": "{successful} Beschreibungen aktualisiert, {failed} fehlgeschlagen"
     },
     "manualMatching": {
       "fireflyTransactionsTitle": "Nicht zugeordnete Firefly-Transaktionen",
@@ -224,6 +235,11 @@
     "ai": {
       "acknowledgmentRequired": "Bestätigung der Datenfreigabe erforderlich",
       "acknowledgmentMessage": "Diese Funktion verwendet einen externen KI-Anbieter ({provider}), der das Senden Ihrer Transaktionsdaten an Server von Drittanbietern erfordert. Bitte lesen und bestätigen Sie die Datenfreigaberichtlinie, bevor Sie KI-Funktionen verwenden."
+    },
+    "confidenceBreakdown": {
+      "amountMatch": "Betrag stimmt überein:",
+      "dateProximity": "Datumsnähe:",
+      "nameMatch": "Name stimmt überein:"
     }
   },
   "settings": {
@@ -271,6 +287,7 @@
     "tags": "KI-Tag-Vorschläge",
     "amazon": "Amazon-Bestellerweiterung",
     "paypal": "PayPal-Erweiterung",
+    "klarna": "Klarna-Erweiterung",
     "converter": "CSV-Importeur",
     "fints": "FinTS-Importeur",
     "settings": "Einstellungen",
@@ -281,6 +298,7 @@
     "tagSuggestions": "Tag-Vorschläge",
     "orderDetails": "Bestelldetails",
     "paymentDetails": "Zahlungsdetails",
+    "purchaseDetails": "Einkaufsdetails",
     "importBankExports": "Bankexporte importieren",
     "directBankImport": "Direkter Bankimport"
   },
@@ -298,6 +316,7 @@
         "aiTags": "Erhalten Sie intelligente Tag-Empfehlungen basierend auf dem Transaktionsinhalt.",
         "amazonExtender": "Ordnen Sie Amazon-Transaktionen mit Bestelldetails zu für bessere Beschreibungen.",
         "paypalExtender": "Ordnen Sie PayPal-Transaktionen mit Aktivitätsberichtsdetails zu für bessere Beschreibungen.",
+        "klarnaExtender": "Ordnen Sie Klarna-Zahlungen Ihren Klarna-Einkäufen zu für bessere Beschreibungen.",
         "csvImporter": "Konvertieren und importieren Sie Bank-CSV-Exporte in Firefly III mit Spaltenzuordnung und Transformationen.",
         "fintsImporter": "Verbinden Sie sich direkt über FinTS/HBCI mit Ihrer deutschen Bank, um Transaktionen zu importieren."
       },
@@ -435,12 +454,8 @@
       },
       "uploadTitle": "Amazon-Bestellungen JSON hochladen",
       "acceptLabel": "Nur JSON-Dateien",
-      "ordersPreview": "Bestellvorschau",
-      "noOrdersLoaded": "Keine Bestellungen geladen",
       "uploadFileToPreview": "Laden Sie Ihre Amazon-Bestellexport-JSON-Datei hoch, um eine Vorschau zu sehen",
-      "ordersCount": "{count} Bestellungen",
       "orderID": "Bestell-ID",
-      "items": "Artikel",
       "showingFirst10": "Zeige erste 10 von {total} Bestellungen",
       "loadingText": "Amazon-Transaktionen werden abgerufen...",
       "alreadyProcessedHint": "Transaktionen mit dem Tag 'Toolbox for FFIII: Amazon Extender' werden ausgeschlossen",
@@ -486,33 +501,69 @@
       "transactionCode": "Transaktionscode",
       "matchedPaypal": "Zugeordnetes PayPal",
       "paypalDetails": "PayPal-Details",
-      "newDescription": "Neue Beschreibung",
-      "newNotes": "Neue Notizen",
       "confidenceBreakdown": {
         "paymentMatch": "Übereinstimmung mit Karten- oder Bankzahlung:",
         "transactionCode": "Transaktionscode:",
         "bankReference": "Bankreferenz:",
-        "amountMatch": "Betrag stimmt überein:",
         "exactAmountBonus": "Exakter Betrag Bonus:",
-        "dateProximity": "Datumsnähe:",
-        "nameMatch": "Name stimmt überein:",
         "total": "Gesamt:"
       },
       "messages": {
         "transactionsLoaded": "{count} PayPal-Transaktionen geladen",
         "failedToUpload": "Fehler beim Hochladen von Transaktionen",
-        "matchesFound": "{matches} Übereinstimmungen von {total} Transaktionen gefunden",
-        "descriptionsUpdated": "{successful} Beschreibungen aktualisiert",
-        "descriptionsUpdatedWithFailed": "{successful} Beschreibungen aktualisiert, {failed} fehlgeschlagen",
         "manualMatchCreated": "Manuelle PayPal-Zuordnung erstellt",
         "manualMatchRemoved": "Manuelle PayPal-Zuordnung entfernt"
-      },
-      "buttons": {
-        "configureDateRange": "Datumsbereich konfigurieren"
       },
       "unmatchedSourceTitle": "Nicht zugeordnete PayPal-Datensätze",
       "unmatchedSourceEmptyTitle": "Keine nicht zugeordneten PayPal-Datensätze mehr",
       "unmatchedSourceEmptySubtitle": "Alle hochgeladenen PayPal-Datensätze sind bereits zugeordnet oder wurden schon angewendet."
+    },
+    "klarna": {
+      "steps": {
+        "uploadFiles": {
+          "title": "Einkäufe hochladen",
+          "subtitle": "Klarna-Export oder E-Mails laden"
+        },
+        "manualMatch": {
+          "title": "Manuelle Klarna-Zuordnung",
+          "subtitle": "Eine oder mehrere Klarna-Bestellungen mit einer Transaktion verknüpfen"
+        }
+      },
+      "uploadTitle": "Klarna-Einkäufe hochladen",
+      "acceptLabel": "Export der Klarna-Website (.json) oder gespeicherte E-Mails (.eml, .msg), auch mehrere auf einmal",
+      "uploadFileToPreview": "Laden Sie einen Export der Klarna-Website oder gespeicherte Zahlungs-E-Mails von Klarna hoch, um eine Vorschau zu sehen",
+      "skippedFiles": "{count} Dateien ohne Klarna-Bestellung:",
+      "skipReasons": {
+        "notKlarna": "keine Klarna-Einkäufe gefunden",
+        "unreadable": "Datei konnte nicht gelesen werden"
+      },
+      "shop": "Händler",
+      "reference": "Verwendungszweck",
+      "returns": "Retouren",
+      "fees": "Mahngebühren",
+      "loadingText": "Klarna-Transaktionen werden abgerufen...",
+      "alreadyProcessedHint": "Transaktionen mit dem Tag 'Toolbox for FFIII: Klarna Extender' werden ausgeschlossen",
+      "matchedKlarna": "Zugeordnete Klarna-Bestellung",
+      "klarnaDetails": "Klarna-Details",
+      "relatedPayments": "Weitere Zahlungen mit demselben Verwendungszweck",
+      "confidenceBreakdown": {
+        "reference": "Verwendungszweck:"
+      },
+      "messages": {
+        "ordersLoaded": "{count} Klarna-Bestellungen geladen",
+        "failedToUpload": "Fehler beim Hochladen der Klarna-Einkäufe",
+        "manualMatchCreated": "Manuelle Klarna-Zuordnung erstellt",
+        "manualMatchRemoved": "Manuelle Klarna-Zuordnung entfernt"
+      },
+      "unmatchedSourceTitle": "Nicht zugeordnete Klarna-Bestellungen",
+      "unmatchedSourceEmptyTitle": "Keine nicht zugeordneten Klarna-Bestellungen mehr",
+      "unmatchedSourceEmptySubtitle": "Alle hochgeladenen Klarna-Bestellungen sind bereits zugeordnet oder wurden schon angewendet.",
+      "returned": "zurückgegeben",
+      "userScript": {
+        "hint": "Das Userscript für Tampermonkey ergänzt die Zahlungsseite der Klarna-Website um eine Export-Schaltfläche.",
+        "install": "Userscript installieren",
+        "open": "Klarna öffnen"
+      }
     },
     "converter": {
       "uploadTitle": "Bank-Export-CSV",

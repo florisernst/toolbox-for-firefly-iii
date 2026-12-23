@@ -223,6 +223,35 @@ export const paypalApplySchema = z.object({
 });
 
 // =============================================================================
+// Klarna Schemas
+// =============================================================================
+
+/**
+ * Klarna match request body
+ */
+export const klarnaMatchSchema = z.object({
+  startDate: optionalDateString,
+  endDate: optionalDateString,
+  excludeProcessed: z.boolean().optional(),
+});
+
+/**
+ * Klarna apply request body
+ */
+export const klarnaApplySchema = z.object({
+  matches: z
+    .array(
+      z.object({
+        transactionId: z.string().min(1),
+        journalId: z.string().min(1),
+        newDescription: z.string().min(1).max(1024),
+        newNotes: z.string().max(65535).optional(),
+      })
+    )
+    .min(1, 'At least one match is required'),
+});
+
+// =============================================================================
 // FinTS Schemas
 // =============================================================================
 
@@ -569,6 +598,8 @@ export type AmazonApplyBody = z.infer<typeof amazonApplySchema>;
 export type PayPalUploadCsvBody = z.infer<typeof paypalUploadCsvSchema>;
 export type PayPalMatchBody = z.infer<typeof paypalMatchSchema>;
 export type PayPalApplyBody = z.infer<typeof paypalApplySchema>;
+export type KlarnaMatchBody = z.infer<typeof klarnaMatchSchema>;
+export type KlarnaApplyBody = z.infer<typeof klarnaApplySchema>;
 export type FinTSConnectBody = z.infer<typeof fintsConnectSchema>;
 export type FinTSFetchBody = z.infer<typeof fintsFetchSchema>;
 export type FinTSSubmitTanBody = z.infer<typeof fintsSubmitTanSchema>;

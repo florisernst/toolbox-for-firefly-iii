@@ -385,6 +385,89 @@ export interface TransactionUpdate {
   };
 }
 
+// Klarna Extender Types
+export interface KlarnaOrderItem {
+  title: string;
+  amount: number;
+  /** Only known from the export of the Klarna website */
+  returned?: boolean;
+}
+
+/** A payment listed on the Klarna website */
+export interface KlarnaPayment {
+  date: string; // YYYY-MM-DD
+  amount: number;
+  /** False for instalments that are due later */
+  paid: boolean;
+}
+
+/** A purchase from a Klarna payment email or from the export of the Klarna website */
+export interface KlarnaOrder {
+  /** Payment reference if there is one, otherwise the order number */
+  id: string;
+  /** The reference to use when paying by bank transfer; missing for card payments */
+  reference?: string;
+  merchant: string;
+  /** Order total after returns and discounts, including late fees */
+  total: number;
+  /**
+   * Every amount Klarna asked for, oldest first. It changes with returns and late fees, and
+   * after a payment only the rest is due.
+   */
+  amountsDue: number[];
+  currency: string;
+  orderDate?: string; // YYYY-MM-DD
+  /** Date of the email or export */
+  updatedAt?: string; // YYYY-MM-DD
+  /** Only known from the export of the Klarna website */
+  payments?: KlarnaPayment[];
+  klarnaOrderReference?: string;
+  merchantOrderReference?: string;
+  /** Everything ordered, including returned items */
+  items: KlarnaOrderItem[];
+  shipping?: number;
+  /** Negative */
+  discount?: number;
+  /** Negative total of returned items */
+  returns?: number;
+  /** Late fees */
+  fees?: number;
+}
+
+/** An uploaded file without Klarna purchases */
+export interface KlarnaSkippedFile {
+  fileName: string;
+  reason: 'notKlarna' | 'unreadable';
+}
+
+export interface KlarnaConfidenceBreakdown {
+  referenceMatch: number;
+  amountMatch: number;
+  dateProximity: number;
+  nameMatch: number;
+}
+
+/** Another transaction with the same payment reference */
+export interface KlarnaRelatedPayment {
+  transactionId: string;
+  date: string;
+  amount: number;
+  currency: string;
+}
+
+export interface KlarnaMatchResult {
+  transactionId: string;
+  transaction: FireflyTransactionSplit;
+  /** Orders paid or refunded with this transaction; empty if there is no match */
+  matchedOrders: KlarnaOrder[];
+  matchConfidence: number;
+  confidenceBreakdown?: KlarnaConfidenceBreakdown;
+  relatedPayments: KlarnaRelatedPayment[];
+  suggestedDescription: string;
+  suggestedNotes: string;
+  matchMethod?: 'automatic' | 'manual';
+}
+
 export interface BulkUpdateResult {
   successful: string[];
   failed: Array<{
