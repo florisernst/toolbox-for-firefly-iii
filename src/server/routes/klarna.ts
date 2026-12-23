@@ -10,6 +10,7 @@ import {
   asyncHandler,
   badRequest,
   setupSSE,
+  streamBulkUpdate,
   bulkOperationRateLimit,
 } from '../middleware/index.js';
 import { createLogger } from '../utils/logger.js';
@@ -194,13 +195,10 @@ router.post(
   validateBody(klarnaApplySchema),
   asyncHandler(async (req: Request, res: Response) => {
     const { matches } = req.body as KlarnaApplyBody;
-    const result = await getExtender(getPersistedSessionId(req)).applyDescriptions(matches);
-
-    res.json({
-      success: true,
-      data: result,
-      message: `Applied ${result.successful.length} descriptions, ${result.failed.length} failed`,
-    });
+    const extender = getExtender(getPersistedSessionId(req));
+    await streamBulkUpdate(res, matches.length, (onProgress) =>
+      extender.applyDescriptions(matches, onProgress)
+    );
   })
 );
 

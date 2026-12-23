@@ -31,7 +31,7 @@ export class FireflyApiClient {
         'Content-Type': 'application/json',
         Accept: 'application/vnd.api+json',
       },
-      timeout: 30000,
+      timeout: config.firefly.timeoutSeconds * 1000,
     });
 
     // Configure automatic retries for transient errors (5xx and network issues)

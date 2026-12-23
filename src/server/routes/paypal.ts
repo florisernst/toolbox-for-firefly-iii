@@ -8,6 +8,7 @@ import {
   asyncHandler,
   badRequest,
   setupSSE,
+  streamBulkUpdate,
   bulkOperationRateLimit,
 } from '../middleware/index.js';
 import { createLogger } from '../utils/logger.js';
@@ -316,13 +317,9 @@ router.post(
     const sessionId = getPersistedSessionId(req);
     const extender = getExtender(sessionId);
 
-    const result = await extender.applyDescriptions(matches);
-
-    res.json({
-      success: true,
-      data: result,
-      message: `Applied ${result.successful.length} descriptions, ${result.failed.length} failed`,
-    });
+    await streamBulkUpdate(res, matches.length, (onProgress) =>
+      extender.applyDescriptions(matches, onProgress)
+    );
   })
 );
 
