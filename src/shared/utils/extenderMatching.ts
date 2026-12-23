@@ -72,7 +72,19 @@ function buildAmazonOrderDetails(order: AmazonOrder): { description: string; not
   };
 }
 
-export function buildPayPalSuggestedDetails(transaction: PayPalTransaction): {
+export function buildPayPalSuggestedDetails(transactions: PayPalTransaction[]): {
+  description: string;
+  notes: string;
+} {
+  const details = transactions.map(buildPayPalTransactionDetails);
+
+  return {
+    description: details.map(({ description }) => description).join(' | '),
+    notes: details.map(({ notes }) => notes).join('\n\n'),
+  };
+}
+
+function buildPayPalTransactionDetails(transaction: PayPalTransaction): {
   description: string;
   notes: string;
 } {
@@ -185,7 +197,7 @@ export function createAmazonUnmatchedResult(args: {
 interface CreatePayPalMatchResultArgs {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedPayPalTransaction: PayPalTransaction | null;
+  matchedPayPalTransactions: PayPalTransaction[];
   matchConfidence?: number;
   confidenceBreakdown?: PayPalConfidenceBreakdown;
   matchMethod?: ExtenderMatchMethod;
@@ -194,19 +206,19 @@ interface CreatePayPalMatchResultArgs {
 export function createPayPalMatchResult({
   transactionId,
   transaction,
-  matchedPayPalTransaction,
+  matchedPayPalTransactions,
   matchConfidence = 0,
   confidenceBreakdown,
   matchMethod = 'automatic',
 }: CreatePayPalMatchResultArgs): PayPalMatchResult {
-  const suggested = matchedPayPalTransaction
-    ? buildPayPalSuggestedDetails(matchedPayPalTransaction)
+  const suggested = matchedPayPalTransactions.length
+    ? buildPayPalSuggestedDetails(matchedPayPalTransactions)
     : { description: transaction.description, notes: '' };
 
   return {
     transactionId,
     transaction,
-    matchedPayPalTransaction,
+    matchedPayPalTransactions,
     matchConfidence,
     confidenceBreakdown,
     suggestedDescription: suggested.description,
@@ -221,7 +233,7 @@ export function createPayPalUnmatchedResult(args: {
 }): PayPalMatchResult {
   return createPayPalMatchResult({
     ...args,
-    matchedPayPalTransaction: null,
+    matchedPayPalTransactions: [],
     matchConfidence: 0,
     confidenceBreakdown: undefined,
     matchMethod: 'automatic',

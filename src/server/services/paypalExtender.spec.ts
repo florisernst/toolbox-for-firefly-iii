@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PayPalExtender, PAYPAL_EXTENDER_TAG } from './paypalExtender.js';
 import { mentionsPayee, parsePayPalAmount } from './paypalPayments.js';
+import { createPayPalMatchResult } from '../../shared/utils/extenderMatching.js';
 import type { FireflyApiClient } from '../clients/firefly.js';
 import type { FireflyTransaction, FireflyTransactionSplit } from '../../shared/types/firefly.js';
 
@@ -115,7 +116,7 @@ describe('PayPalExtender', () => {
     vi.mocked(api.getAllTransactions).mockResolvedValue(transactions);
     const results = await extender.matchTransactionsWithPayPal();
     return Object.fromEntries(
-      results.map((r) => [r.transactionId, r.matchedPayPalTransaction?.transactionCode ?? null])
+      results.map((r) => [r.transactionId, r.matchedPayPalTransactions[0]?.transactionCode ?? null])
     );
   }
 
@@ -300,6 +301,27 @@ describe('PayPalExtender', () => {
         ])
       ).toEqual({});
     });
+  });
+
+  it('suggests details of all PayPal transactions assigned to one transaction', () => {
+    const paypalTransactions = extender.parseCSVExport(
+      createCsv([
+        ...createPurchase('P1', 'First Shop', '05.03.2024', '12,50'),
+        ...createPurchase('P2', 'Second Shop', '06.03.2024', '7,00'),
+      ])
+    );
+
+    const result = createPayPalMatchResult({
+      transactionId: '1',
+      transaction: createTransaction('1', 'PAYPAL', '19.50', '2024-03-07').attributes
+        .transactions[0],
+      matchedPayPalTransactions: paypalTransactions,
+      matchMethod: 'manual',
+    });
+
+    expect(result.suggestedDescription).toBe('First Shop | Second Shop');
+    expect(result.suggestedNotes).toContain('PayPal Transaction: P1');
+    expect(result.suggestedNotes).toContain('PayPal Transaction: P2');
   });
 
   it('keeps existing notes when applying a match', async () => {

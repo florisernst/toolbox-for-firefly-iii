@@ -483,7 +483,7 @@ export class PayPalExtender {
       const result: PayPalMatchResult = createPayPalMatchResult({
         transactionId: transaction.id,
         transaction: split,
-        matchedPayPalTransaction: match?.ppTransaction ?? null,
+        matchedPayPalTransactions: match ? [match.ppTransaction] : [],
         matchConfidence: match?.confidence,
         confidenceBreakdown: match?.breakdown,
         matchMethod: 'automatic',
