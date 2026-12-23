@@ -6,6 +6,7 @@ import type {
   AmazonOrder,
   AmazonOrderItem,
   AmazonMatchResult,
+  BulkUpdateProgress,
   BulkUpdateResult,
 } from '../../shared/types/app.js';
 import { createAmazonMatchResult } from '../../shared/utils/extenderMatching.js';
@@ -425,7 +426,8 @@ export class AmazonOrderExtender {
       journalId: string;
       newDescription: string;
       newNotes?: string;
-    }>
+    }>,
+    onProgress?: BulkUpdateProgress
   ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = {
       successful: [],
@@ -463,6 +465,7 @@ export class AmazonOrderExtender {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
 
     return result;

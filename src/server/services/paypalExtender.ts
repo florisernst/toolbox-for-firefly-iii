@@ -6,6 +6,7 @@ import type {
   PayPalTransaction,
   PayPalMatchResult,
   PayPalConfidenceBreakdown,
+  BulkUpdateProgress,
   BulkUpdateResult,
 } from '../../shared/types/app.js';
 import { createPayPalMatchResult } from '../../shared/utils/extenderMatching.js';
@@ -632,7 +633,8 @@ export class PayPalExtender {
       journalId: string;
       newDescription: string;
       newNotes?: string;
-    }>
+    }>,
+    onProgress?: BulkUpdateProgress
   ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = {
       successful: [],
@@ -670,6 +672,7 @@ export class PayPalExtender {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
 
     return result;

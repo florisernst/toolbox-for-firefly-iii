@@ -7,6 +7,7 @@ export {
   notFound,
   internalError,
   setupSSE,
+  streamBulkUpdate,
   type SSEWriter,
 } from './errorHandler.js';
 

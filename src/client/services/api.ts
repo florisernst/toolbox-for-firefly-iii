@@ -18,7 +18,7 @@ const api = axios.create({
   withCredentials: true, // Required for session cookies
 });
 
-/** Applying many changes at once can take several seconds per transaction */
+/** Deleting many duplicates at once can take several seconds per transaction */
 export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 600;
 export const MIN_REQUEST_TIMEOUT_SECONDS = 10;
 export const MAX_REQUEST_TIMEOUT_SECONDS = 3600;

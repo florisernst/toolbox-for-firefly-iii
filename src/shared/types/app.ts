@@ -356,6 +356,9 @@ export interface TransactionUpdate {
   };
 }
 
+/** Called after every update with the number of updates done, including failed ones */
+export type BulkUpdateProgress = (done: number) => void;
+
 export interface BulkUpdateResult {
   successful: string[];
   failed: Array<{
