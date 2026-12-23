@@ -324,7 +324,8 @@ export interface PayPalConfidenceBreakdown {
 export interface PayPalMatchResult {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedPayPalTransaction: PayPalTransaction | null;
+  /** PayPal transactions paid with this transaction; empty if there is no match */
+  matchedPayPalTransactions: PayPalTransaction[];
   matchConfidence: number;
   confidenceBreakdown?: PayPalConfidenceBreakdown;
   suggestedDescription: string;

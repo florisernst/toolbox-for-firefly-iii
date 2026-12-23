@@ -418,7 +418,7 @@ export const PayPalTransactionSchema = z
 export const PayPalMatchResultSchema = z.object({
   transactionId: z.string(),
   transaction: FireflyTransactionSplitSchema,
-  matchedPayPalTransaction: PayPalTransactionSchema.nullable(),
+  matchedPayPalTransactions: z.array(PayPalTransactionSchema),
   matchConfidence: z.number(),
   confidenceBreakdown: PayPalConfidenceBreakdownSchema.optional(),
   suggestedDescription: z.string(),

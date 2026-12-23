@@ -473,7 +473,7 @@
         },
         "manualMatch": {
           "title": "Manuelle PayPal-Zuordnung",
-          "subtitle": "Nicht zugeordnete PayPal-Datensätze und Transaktionen verknüpfen"
+          "subtitle": "Einen oder mehrere PayPal-Datensätze mit einer Transaktion verknüpfen"
         }
       },
       "uploadTitle": "PayPal-Aktivitätsbericht hochladen",

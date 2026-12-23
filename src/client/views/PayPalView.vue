@@ -199,7 +199,7 @@
             <v-card-text>
               <div class="d-flex align-start">
                 <v-checkbox
-                  v-if="result.matchedPayPalTransaction"
+                  v-if="result.matchedPayPalTransactions.length > 0"
                   :model-value="selection.isSelected(result.transactionId)"
                   hide-details
                   class="mr-4 mt-0"
@@ -227,12 +227,14 @@
                         }}
                       </div>
                       <ConfidenceBreakdown
-                        v-if="result.matchedPayPalTransaction && result.confidenceBreakdown"
+                        v-if="
+                          result.matchedPayPalTransactions.length > 0 && result.confidenceBreakdown
+                        "
                         :score="result.matchConfidence"
                         :items="getPayPalBreakdownItems(result.confidenceBreakdown)"
                       />
                       <ConfidenceChip
-                        v-else-if="result.matchedPayPalTransaction"
+                        v-else-if="result.matchedPayPalTransactions.length > 0"
                         :score="result.matchConfidence"
                       />
                       <v-chip v-else size="small" color="grey" variant="outlined">
@@ -241,7 +243,7 @@
                     </div>
                   </div>
 
-                  <template v-if="result.matchedPayPalTransaction">
+                  <template v-if="result.matchedPayPalTransactions.length > 0">
                     <v-divider class="my-3" />
 
                     <v-alert
@@ -253,7 +255,9 @@
                     >
                       <strong>{{ t('views.paypal.matchedPaypal') }}:</strong>
                       <span class="ml-2">{{
-                        result.matchedPayPalTransaction.transactionCode
+                        result.matchedPayPalTransactions
+                          .map((transaction) => transaction.transactionCode)
+                          .join(', ')
                       }}</span>
                       <v-chip
                         v-if="result.matchMethod === 'manual'"
@@ -267,27 +271,29 @@
                     </v-alert>
 
                     <div class="text-subtitle-2 mb-2">{{ t('views.paypal.paypalDetails') }}:</div>
-                    <v-list density="compact" class="bg-transparent">
+                    <v-list
+                      v-for="paypalTransaction in result.matchedPayPalTransactions"
+                      :key="getPayPalTransactionIdentity(paypalTransaction)"
+                      density="compact"
+                      class="bg-transparent"
+                    >
                       <v-list-item class="px-0">
                         <template #prepend>
                           <v-icon size="small" class="mr-2">mdi-account</v-icon>
                         </template>
                         <v-list-item-title class="text-body-2">
-                          {{ result.matchedPayPalTransaction.name }}
+                          {{ paypalTransaction.name }}
                         </v-list-item-title>
-                        <v-list-item-subtitle v-if="result.matchedPayPalTransaction.recipientEmail">
-                          {{ result.matchedPayPalTransaction.recipientEmail }}
+                        <v-list-item-subtitle v-if="paypalTransaction.recipientEmail">
+                          {{ paypalTransaction.recipientEmail }}
                         </v-list-item-subtitle>
                       </v-list-item>
-                      <v-list-item
-                        v-if="result.matchedPayPalTransaction.itemDescription"
-                        class="px-0"
-                      >
+                      <v-list-item v-if="paypalTransaction.itemDescription" class="px-0">
                         <template #prepend>
                           <v-icon size="small" class="mr-2">mdi-shopping</v-icon>
                         </template>
                         <v-list-item-title class="text-body-2">
-                          {{ result.matchedPayPalTransaction.itemDescription }}
+                          {{ paypalTransaction.itemDescription }}
                         </v-list-item-title>
                       </v-list-item>
                       <v-list-item class="px-0">
@@ -296,23 +302,10 @@
                         </template>
                         <v-list-item-title class="text-body-2">
                           {{ t('views.paypal.gross') }}:
-                          {{
-                            formatCurrency(
-                              result.matchedPayPalTransaction.gross,
-                              result.matchedPayPalTransaction.currency
-                            )
-                          }}
-                          <span
-                            v-if="result.matchedPayPalTransaction.fee !== 0"
-                            class="text-medium-emphasis"
-                          >
+                          {{ formatCurrency(paypalTransaction.gross, paypalTransaction.currency) }}
+                          <span v-if="paypalTransaction.fee !== 0" class="text-medium-emphasis">
                             ({{ t('views.paypal.fee') }}:
-                            {{
-                              formatCurrency(
-                                result.matchedPayPalTransaction.fee,
-                                result.matchedPayPalTransaction.currency
-                              )
-                            }})
+                            {{ formatCurrency(paypalTransaction.fee, paypalTransaction.currency) }})
                           </span>
                         </v-list-item-title>
                       </v-list-item>
@@ -356,6 +349,7 @@
             :source-empty-subtitle="t('views.paypal.unmatchedSourceEmptySubtitle')"
             :source-items="payPalManualSourceItems"
             :selected-source-ids="manualMatching.selectedSourceIds.value"
+            :selected-source-total="payPalSelectedTotal"
             :transaction-title="t('common.manualMatching.fireflyTransactionsTitle')"
             :transaction-empty-title="t('common.manualMatching.fireflyTransactionsEmptyTitle')"
             :transaction-empty-subtitle="
@@ -475,10 +469,10 @@ const progress = useProgress('Initializing...');
 const selection = useSelection<string>();
 
 const matchedResults = computed(() =>
-  matchResults.value.filter((result) => result.matchedPayPalTransaction)
+  matchResults.value.filter((result) => result.matchedPayPalTransactions.length > 0)
 );
 const unmatchedResults = computed(() =>
-  matchResults.value.filter((result) => !result.matchedPayPalTransaction)
+  matchResults.value.filter((result) => result.matchedPayPalTransactions.length === 0)
 );
 const matchedCount = computed(() => matchedResults.value.length);
 const unmatchedCount = computed(() => unmatchedResults.value.length);
@@ -488,17 +482,17 @@ const manualMatching = useManualMatchAssignments<PayPalTransaction, PayPalMatchR
   matchResults,
   customDescriptions,
   customNotes,
+  allowMultipleSources: true,
   adapter: {
     getSourceId: getPayPalTransactionIdentity,
-    getMatchedSources: (result) =>
-      result.matchedPayPalTransaction ? [result.matchedPayPalTransaction] : [],
-    isMatched: (result) => !!result.matchedPayPalTransaction,
+    getMatchedSources: (result) => result.matchedPayPalTransactions,
+    isMatched: (result) => result.matchedPayPalTransactions.length > 0,
     isManualMatch: (result) => result.matchMethod === 'manual',
     createManualResult: ({ transactionId, transaction, sources }) =>
       createPayPalMatchResult({
         transactionId,
         transaction,
-        matchedPayPalTransaction: sources[0],
+        matchedPayPalTransactions: sources,
         matchConfidence: MANUAL_MATCH_CONFIDENCE,
         matchMethod: 'manual',
       }),
@@ -540,6 +534,20 @@ const payPalManualSourceItems = computed<ManualMatchBoardItem[]>(() =>
   })
 );
 
+const payPalSelectedTotal = computed(() => {
+  const transactions = manualMatching.selectedSources.value;
+  const currency = transactions[0]?.currency;
+  // Amounts in different currencies have no meaningful sum
+  if (!currency || transactions.some((transaction) => transaction.currency !== currency)) {
+    return undefined;
+  }
+
+  return formatCurrency(
+    transactions.reduce((sum, transaction) => sum + transaction.gross, 0),
+    currency
+  );
+});
+
 const payPalManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
   manualMatching.unmatchedTransactions.value.map((result) => {
     const split = result.transaction;
@@ -558,15 +566,14 @@ const payPalManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
 const payPalManualAssignments = computed<ManualMatchBoardAssignment[]>(() =>
   manualMatching.manualMatches.value.map((result) => ({
     id: result.transactionId,
-    sourceTitle:
-      result.matchedPayPalTransaction?.name ||
-      result.matchedPayPalTransaction?.transactionCode ||
-      '',
-    sourceSubtitle: result.matchedPayPalTransaction
-      ? [result.matchedPayPalTransaction.date, result.matchedPayPalTransaction.transactionCode]
-          .filter(Boolean)
-          .join(' • ')
-      : '',
+    sourceTitle: result.matchedPayPalTransactions
+      .map((transaction) => transaction.name || transaction.transactionCode)
+      .join(', '),
+    sourceSubtitle: result.matchedPayPalTransactions
+      .map((transaction) =>
+        [transaction.date, transaction.transactionCode].filter(Boolean).join(' • ')
+      )
+      .join(', '),
     transactionTitle: result.transaction.description,
     transactionSubtitle: formatDate(result.transaction.date),
   }))
@@ -770,7 +777,7 @@ function handleStreamEvent(
       const result = event.data as PayPalMatchResult;
       if (result && result.transactionId) {
         matchResults.value.push(result);
-        if (result.matchedPayPalTransaction) {
+        if (result.matchedPayPalTransactions.length > 0) {
           customDescriptions[result.transactionId] = result.suggestedDescription || '';
           customNotes[result.transactionId] = result.suggestedNotes || '';
         }
@@ -866,7 +873,8 @@ async function applySelected() {
   try {
     const matches = matchResults.value
       .filter(
-        (result) => selection.isSelected(result.transactionId) && result.matchedPayPalTransaction
+        (result) =>
+          selection.isSelected(result.transactionId) && result.matchedPayPalTransactions.length > 0
       )
       .map((result) => ({
         transactionId: result.transactionId,
