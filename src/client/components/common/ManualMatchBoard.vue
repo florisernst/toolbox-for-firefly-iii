@@ -43,10 +43,10 @@
               rounded="lg"
               variant="outlined"
               class="manual-match-item"
-              :class="{ 'manual-match-item--selected': selectedSourceId === item.id }"
+              :class="{ 'manual-match-item--selected': selectedSourceIds.includes(item.id) }"
               role="button"
               tabindex="0"
-              :aria-selected="selectedSourceId === item.id"
+              :aria-selected="selectedSourceIds.includes(item.id)"
               :aria-label="item.title"
               @click="$emit('select-source', item.id)"
               @keydown.enter.prevent="$emit('select-source', item.id)"
@@ -208,14 +208,24 @@
         <v-card-text class="manual-match-action-body">
           <div class="manual-match-selection">
             <div class="manual-match-selection-card">
-              <div class="text-body-2 font-weight-medium">
-                {{ selectedSourceItem?.title || sourceTitle }}
+              <div v-if="selectedSourceItems.length === 0" class="text-body-2 font-weight-medium">
+                {{ sourceTitle }}
               </div>
               <div
-                v-if="selectedSourceItem?.subtitle"
-                class="text-body-2 text-medium-emphasis mt-1"
+                v-for="(item, index) in selectedSourceItems"
+                :key="item.id"
+                :class="{ 'mt-3': index > 0 }"
               >
-                {{ selectedSourceItem.subtitle }}
+                <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
+                <div v-if="item.subtitle" class="text-body-2 text-medium-emphasis mt-1">
+                  {{ item.subtitle }}
+                </div>
+              </div>
+              <div
+                v-if="selectedSourceItems.length > 1 && selectedSourceTotal"
+                class="text-body-2 font-weight-medium mt-3"
+              >
+                {{ t('common.manualMatching.selectedTotal', { amount: selectedSourceTotal }) }}
               </div>
             </div>
 
@@ -343,7 +353,9 @@ const props = defineProps<{
   sourceEmptyTitle: string;
   sourceEmptySubtitle?: string;
   sourceItems: ManualMatchBoardItem[];
-  selectedSourceId: string | null;
+  selectedSourceIds: string[];
+  /** Formatted sum, shown when several sources are selected */
+  selectedSourceTotal?: string;
   transactionTitle: string;
   transactionEmptyTitle: string;
   transactionEmptySubtitle?: string;
@@ -403,8 +415,8 @@ const filteredTransactionItems = computed(() => {
   return props.transactionItems.filter((item) => itemMatchesSearch(item, query));
 });
 
-const selectedSourceItem = computed(
-  () => props.sourceItems.find((item) => item.id === props.selectedSourceId) ?? null
+const selectedSourceItems = computed(() =>
+  props.sourceItems.filter((item) => props.selectedSourceIds.includes(item.id))
 );
 const selectedTransactionItem = computed(
   () => props.transactionItems.find((item) => item.id === props.selectedTransactionId) ?? null

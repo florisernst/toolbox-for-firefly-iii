@@ -11,13 +11,13 @@ interface MatchResultBase {
 
 export interface ManualMatchAdapter<SourceItem, MatchResult extends MatchResultBase> {
   getSourceId: (source: SourceItem) => string;
-  getMatchedSource: (result: MatchResult) => SourceItem | null;
+  getMatchedSources: (result: MatchResult) => SourceItem[];
   isMatched: (result: MatchResult) => boolean;
   isManualMatch: (result: MatchResult) => boolean;
   createManualResult: (args: {
     transactionId: string;
     transaction: FireflyTransactionSplit;
-    source: SourceItem;
+    sources: SourceItem[];
   }) => MatchResult;
   createUnmatchedResult: (args: {
     transactionId: string;
@@ -31,6 +31,8 @@ interface UseManualMatchAssignmentsOptions<SourceItem, MatchResult extends Match
   customDescriptions: Record<string, string>;
   customNotes: Record<string, string>;
   adapter: ManualMatchAdapter<SourceItem, MatchResult>;
+  /** Allow several sources to be assigned to one transaction */
+  allowMultipleSources?: boolean;
 }
 
 export function useManualMatchAssignments<SourceItem, MatchResult extends MatchResultBase>({
@@ -39,8 +41,9 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
   customDescriptions,
   customNotes,
   adapter,
+  allowMultipleSources = false,
 }: UseManualMatchAssignmentsOptions<SourceItem, MatchResult>) {
-  const selectedSourceId = ref<string | null>(null);
+  const selectedSourceIds = ref<string[]>([]);
   const selectedTransactionId = ref<string | null>(null);
   const appliedSourceIds = ref<string[]>([]);
 
@@ -58,8 +61,7 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
         continue;
       }
 
-      const source = adapter.getMatchedSource(result);
-      if (source) {
+      for (const source of adapter.getMatchedSources(result)) {
         ids.add(adapter.getSourceId(source));
       }
     }
@@ -83,12 +85,18 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
     )
   );
 
+  const selectedSources = computed(() =>
+    unmatchedSourceItems.value.filter((source) =>
+      selectedSourceIds.value.includes(adapter.getSourceId(source))
+    )
+  );
+
   const manualMatches = computed(() =>
     matchResults.value.filter((result) => adapter.isManualMatch(result))
   );
 
   const canCreateManualMatch = computed(
-    () => selectedSourceId.value !== null && selectedTransactionId.value !== null
+    () => selectedSourceIds.value.length > 0 && selectedTransactionId.value !== null
   );
 
   function sortResults(results: MatchResult[]): MatchResult[] {
@@ -96,7 +104,11 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
   }
 
   function selectSource(id: string): void {
-    selectedSourceId.value = selectedSourceId.value === id ? null : id;
+    if (selectedSourceIds.value.includes(id)) {
+      selectedSourceIds.value = selectedSourceIds.value.filter((selectedId) => selectedId !== id);
+    } else {
+      selectedSourceIds.value = allowMultipleSources ? [...selectedSourceIds.value, id] : [id];
+    }
   }
 
   function selectTransaction(id: string): void {
@@ -104,7 +116,7 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
   }
 
   function clearSelections(): void {
-    selectedSourceId.value = null;
+    selectedSourceIds.value = [];
     selectedTransactionId.value = null;
   }
 
@@ -113,21 +125,19 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
       return null;
     }
 
-    const source = unmatchedSourceItems.value.find(
-      (item) => adapter.getSourceId(item) === selectedSourceId.value
-    );
+    const sources = selectedSources.value;
     const result = unmatchedTransactions.value.find(
       (item) => item.transactionId === selectedTransactionId.value
     );
 
-    if (!source || !result) {
+    if (sources.length === 0 || !result) {
       return null;
     }
 
     const manualResult = adapter.createManualResult({
       transactionId: result.transactionId,
       transaction: result.transaction,
-      source,
+      sources,
     });
 
     matchResults.value = sortResults(
@@ -180,8 +190,7 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
         continue;
       }
 
-      const source = adapter.getMatchedSource(result);
-      if (source) {
+      for (const source of adapter.getMatchedSources(result)) {
         nextAppliedSourceIds.add(adapter.getSourceId(source));
       }
     }
@@ -199,7 +208,8 @@ export function useManualMatchAssignments<SourceItem, MatchResult extends MatchR
   }
 
   return {
-    selectedSourceId,
+    selectedSourceIds,
+    selectedSources,
     selectedTransactionId,
     unmatchedSourceItems,
     unmatchedTransactions,
