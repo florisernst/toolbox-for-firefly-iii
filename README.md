@@ -76,7 +76,7 @@ Enriches transactions with Amazon order details (item names, IDs). Requires JSON
 
 ### PayPal Extender
 
-Adds merchant names, emails, and transaction IDs to Firefly III transactions using PayPal CSV activity exports.
+Adds merchant names, emails, and transaction IDs to Firefly III transactions using PayPal CSV activity exports. Matches the amount charged to the card or bank account, so purchases in foreign currencies or partly paid from the PayPal balance are found too, as well as refunds.
 
 ### CSV Importer
 

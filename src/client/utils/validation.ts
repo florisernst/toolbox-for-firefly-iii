@@ -376,6 +376,7 @@ export type ValidatedAmazonMatchResult = z.infer<typeof AmazonMatchResultSchema>
  * PayPal confidence breakdown
  */
 export const PayPalConfidenceBreakdownSchema = z.object({
+  paymentMatch: z.number(),
   transactionCodeMatch: z.number(),
   bankReferenceMatch: z.number(),
   amountMatch: z.number(),

@@ -282,9 +282,21 @@ export interface PayPalTransaction {
   rejectionCode: string; // Ablehnungscode
   fastlaneCheckoutTransaction: string; // Fastlane-Checkout-Transaktion
   rewardPoints: string; // Prämienpunkte
+
+  /** Card and bank payments for this transaction, taken from their own rows in the export */
+  payments?: PayPalPayment[];
+}
+
+/** Money charged to the linked card or bank account; refunds have a negative amount */
+export interface PayPalPayment {
+  date: string; // YYYY-MM-DD
+  amount: number;
+  currency: string;
 }
 
 export interface PayPalConfidenceBreakdown {
+  /** Amount and date are those of a card or bank payment listed by PayPal */
+  paymentMatch: number;
   transactionCodeMatch: number;
   bankReferenceMatch: number;
   amountMatch: number;

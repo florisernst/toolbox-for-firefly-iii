@@ -487,6 +487,7 @@
       "newDescription": "New Description",
       "newNotes": "New Notes",
       "confidenceBreakdown": {
+        "paymentMatch": "Card or Bank Payment Match:",
         "transactionCode": "Transaction Code:",
         "bankReference": "Bank Reference:",
         "amountMatch": "Amount Match:",

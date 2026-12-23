@@ -487,6 +487,7 @@
       "newDescription": "Neue Beschreibung",
       "newNotes": "Neue Notizen",
       "confidenceBreakdown": {
+        "paymentMatch": "Übereinstimmung mit Karten- oder Bankzahlung:",
         "transactionCode": "Transaktionscode:",
         "bankReference": "Bankreferenz:",
         "amountMatch": "Betrag stimmt überein:",
