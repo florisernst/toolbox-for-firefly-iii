@@ -35,10 +35,19 @@ export function getPayPalTransactionIdentity(transaction: PayPalTransaction): st
   ].join('::');
 }
 
-export function buildAmazonSuggestedDetails(order: AmazonOrder): {
+export function buildAmazonSuggestedDetails(orders: AmazonOrder[]): {
   description: string;
   notes: string;
 } {
+  const details = orders.map(buildAmazonOrderDetails);
+
+  return {
+    description: `Amazon ${details.map(({ description }) => description).join(' | ')}`,
+    notes: details.map(({ notes }) => notes).join('\n\n'),
+  };
+}
+
+function buildAmazonOrderDetails(order: AmazonOrder): { description: string; notes: string } {
   const fullItemsList = order.items.map((item) => {
     if (item.quantity > 1) {
       return `${item.quantity}x ${item.title}`;
@@ -58,7 +67,7 @@ export function buildAmazonSuggestedDetails(order: AmazonOrder): {
   });
 
   return {
-    description: `Amazon ${order.orderId}: ${shortItemsList.join(', ')}`,
+    description: `${order.orderId}: ${shortItemsList.join(', ')}`,
     notes: `Amazon Order ${order.orderId}\n\nItems:\n${fullItemsList.map((item) => `• ${item}`).join('\n')}`,
   };
 }
@@ -130,7 +139,7 @@ export function buildPayPalSuggestedDetails(transaction: PayPalTransaction): {
 interface CreateAmazonMatchResultArgs {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedOrder: AmazonOrder | null;
+  matchedOrders: AmazonOrder[];
   matchConfidence?: number;
   confidenceBreakdown?: AmazonConfidenceBreakdown;
   matchMethod?: ExtenderMatchMethod;
@@ -139,19 +148,19 @@ interface CreateAmazonMatchResultArgs {
 export function createAmazonMatchResult({
   transactionId,
   transaction,
-  matchedOrder,
+  matchedOrders,
   matchConfidence = 0,
   confidenceBreakdown,
   matchMethod = 'automatic',
 }: CreateAmazonMatchResultArgs): AmazonMatchResult {
-  const suggested = matchedOrder
-    ? buildAmazonSuggestedDetails(matchedOrder)
+  const suggested = matchedOrders.length
+    ? buildAmazonSuggestedDetails(matchedOrders)
     : { description: transaction.description, notes: '' };
 
   return {
     transactionId,
     transaction,
-    matchedOrder,
+    matchedOrders,
     matchConfidence,
     confidenceBreakdown,
     suggestedDescription: suggested.description,
@@ -166,7 +175,7 @@ export function createAmazonUnmatchedResult(args: {
 }): AmazonMatchResult {
   return createAmazonMatchResult({
     ...args,
-    matchedOrder: null,
+    matchedOrders: [],
     matchConfidence: 0,
     confidenceBreakdown: undefined,
     matchMethod: 'automatic',

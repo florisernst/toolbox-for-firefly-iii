@@ -1,14 +1,19 @@
 import { FireflyApiClient } from '../clients/firefly.js';
 import { parseAmount } from '../utils/amountParser.js';
 import { createLogger } from '../utils/logger.js';
-import type { FireflyTransaction } from '../../shared/types/firefly.js';
+import { daysBetween, getSignedCents } from '../utils/matching.js';
+import { appendNotes } from '../utils/notes.js';
+import type { FireflyTransaction, FireflyTransactionSplit } from '../../shared/types/firefly.js';
 import type {
   AmazonOrder,
   AmazonOrderItem,
+  AmazonOrderTransaction,
   AmazonMatchResult,
+  ConfidenceBreakdown,
   BulkUpdateResult,
 } from '../../shared/types/app.js';
 import { createAmazonMatchResult } from '../../shared/utils/extenderMatching.js';
+import { buildAmazonCharges, type AmazonCharge } from './amazonCharges.js';
 
 const logger = createLogger('AmazonExtender');
 
@@ -20,6 +25,28 @@ export interface StreamEvent<T = unknown> {
   data: T;
 }
 
+interface OrderMatch {
+  orders: AmazonOrder[];
+  confidence: number;
+  breakdown: ConfidenceBreakdown;
+}
+
+interface ChargeCandidate {
+  transaction: FireflyTransaction;
+  charge: AmazonCharge;
+  confidence: number;
+  breakdown: ConfidenceBreakdown;
+}
+
+const sumBreakdown = (breakdown: ConfidenceBreakdown): number =>
+  Math.min(
+    Object.values(breakdown).reduce((sum, value) => sum + value, 0),
+    1
+  );
+
+const getOrderKey = (charge: AmazonCharge): string =>
+  charge.orders.map((order) => order.orderId).join('|');
+
 export class AmazonOrderExtender {
   private static readonly MATCH_THRESHOLD = 0.5;
   private static readonly AMOUNT_TOLERANCE_PERCENT = 0.05;
@@ -30,6 +57,9 @@ export class AmazonOrderExtender {
   private static readonly ITEM_TITLE_MATCH_WEIGHT = 0.05;
   private static readonly AUTO_MATCH_MAX_DATE_DISTANCE_DAYS = 3;
   private static readonly AMBIGUOUS_FALLBACK_DELTA = 0.05;
+  private static readonly CHARGE_MATCH_WEIGHT = 0.3;
+  private static readonly CHARGE_MAX_DAYS_EARLY = 1;
+  private static readonly CHARGE_MAX_DAYS_LATE = 6;
 
   private fireflyApi: FireflyApiClient;
   private amazonOrders: AmazonOrder[] = [];
@@ -99,8 +129,26 @@ export class AmazonOrderExtender {
         detailsUrl,
         promotions,
         totalSavings,
+        ...(typeof order.chargedAmount === 'number' && { chargedAmount: order.chargedAmount }),
+        ...(typeof order.giftCardAmount === 'number' && { giftCardAmount: order.giftCardAmount }),
+        ...(Array.isArray(order.transactions) && {
+          transactions: this.parseTransactions(order.transactions, currency),
+        }),
       };
     });
+  }
+
+  private parseTransactions(transactions: unknown[], currency: string): AmazonOrderTransaction[] {
+    return transactions
+      .map((transaction) => {
+        const t = (transaction ?? {}) as Record<string, unknown>;
+        return {
+          date: typeof t.date === 'string' ? t.date.slice(0, 10) : '',
+          amount: typeof t.amount === 'number' ? t.amount : parseAmount(t.amount),
+          currency: (t.currency as string) || currency,
+        };
+      })
+      .filter(({ date }) => !isNaN(Date.parse(date)));
   }
 
   private parseItems(items: unknown[]): AmazonOrderItem[] {
@@ -144,7 +192,9 @@ export class AmazonOrderExtender {
       if (!split) return false;
 
       const description = split.description.toLowerCase();
-      const destination = split.destination_name.toLowerCase();
+      const destination = split.destination_name?.toLowerCase() || '';
+      // Refunds have Amazon as the source
+      const source = split.source_name?.toLowerCase() || '';
 
       // Common Amazon indicators
       const amazonIndicators = [
@@ -157,10 +207,15 @@ export class AmazonOrderExtender {
         'amazon eu',
         'amazon payments',
         'amazon marketplace',
+        // Part of the Amazon order history
+        'audible',
       ];
 
       return amazonIndicators.some(
-        (indicator) => description.includes(indicator) || destination.includes(indicator)
+        (indicator) =>
+          description.includes(indicator) ||
+          destination.includes(indicator) ||
+          source.includes(indicator)
       );
     });
 
@@ -221,6 +276,8 @@ export class AmazonOrderExtender {
       },
     };
 
+    const matches = this.findMatches(transactions);
+
     for (let i = 0; i < transactions.length; i++) {
       const transaction = transactions[i];
       const split = transaction.attributes.transactions[0];
@@ -238,56 +295,13 @@ export class AmazonOrderExtender {
         };
       }
 
-      const amount = Math.abs(parseFloat(split.amount));
-      const transactionDate = new Date(split.date);
-
-      // Try to find matching order
-      let bestMatch: AmazonOrder | null = null;
-      let bestConfidence = 0;
-      let bestBreakdown: AmazonMatchResult['confidenceBreakdown'] = undefined;
-      let runnerUpConfidence = 0;
-
-      for (const order of this.amazonOrders) {
-        const { confidence, breakdown } = this.calculateMatchConfidence(
-          amount,
-          transactionDate,
-          split.description,
-          order
-        );
-
-        if (confidence > bestConfidence) {
-          runnerUpConfidence = bestConfidence;
-        }
-
-        if (confidence > bestConfidence && confidence > AmazonOrderExtender.MATCH_THRESHOLD) {
-          bestConfidence = confidence;
-          bestMatch = order;
-          bestBreakdown = breakdown;
-        } else if (
-          confidence > runnerUpConfidence &&
-          confidence > AmazonOrderExtender.MATCH_THRESHOLD
-        ) {
-          runnerUpConfidence = confidence;
-        }
-      }
-
-      if (
-        bestMatch &&
-        bestBreakdown &&
-        bestBreakdown.orderIdMatch === 0 &&
-        bestConfidence - runnerUpConfidence <= AmazonOrderExtender.AMBIGUOUS_FALLBACK_DELTA
-      ) {
-        bestMatch = null;
-        bestConfidence = 0;
-        bestBreakdown = undefined;
-      }
-
+      const match = matches.get(transaction);
       const result: AmazonMatchResult = createAmazonMatchResult({
         transactionId: transaction.id,
         transaction: split,
-        matchedOrder: bestMatch,
-        matchConfidence: bestConfidence,
-        confidenceBreakdown: bestBreakdown,
+        matchedOrders: match?.orders ?? [],
+        matchConfidence: match?.confidence,
+        confidenceBreakdown: match?.breakdown,
         matchMethod: 'automatic',
       });
 
@@ -319,22 +333,172 @@ export class AmazonOrderExtender {
     return results.sort((a, b) => b.matchConfidence - a.matchConfidence);
   }
 
+  /**
+   * Match on the charges Amazon lists first, as those are what the statement shows. Whatever is
+   * left is compared with the order totals, which also covers exports without transaction details.
+   */
+  private findMatches(transactions: FireflyTransaction[]): Map<FireflyTransaction, OrderMatch> {
+    const { matches, ambiguous } = this.matchCharges(transactions);
+
+    const paidOrderIds = new Set<string>();
+    for (const [transaction, { orders }] of matches) {
+      if (getSignedCents(transaction.attributes.transactions[0]) > 0) {
+        orders.forEach((order) => paidOrderIds.add(order.orderId));
+      }
+    }
+    const openOrders = this.amazonOrders.filter((order) => !paidOrderIds.has(order.orderId));
+
+    for (const transaction of transactions) {
+      const split = transaction.attributes.transactions[0];
+      if (!split || matches.has(transaction) || ambiguous.has(transaction)) continue;
+
+      const match = this.matchOrderTotal(split, openOrders);
+      if (match) matches.set(transaction, match);
+    }
+
+    return matches;
+  }
+
+  /**
+   * Assign each listed charge to at most one transaction, most likely pairs first.
+   */
+  private matchCharges(transactions: FireflyTransaction[]): {
+    matches: Map<FireflyTransaction, OrderMatch>;
+    ambiguous: Set<FireflyTransaction>;
+  } {
+    const chargesByAmount = new Map<number, AmazonCharge[]>();
+    for (const charge of buildAmazonCharges(this.amazonOrders)) {
+      const charges = chargesByAmount.get(charge.amountCents);
+      if (charges) charges.push(charge);
+      else chargesByAmount.set(charge.amountCents, [charge]);
+    }
+
+    const candidates: ChargeCandidate[] = [];
+    for (const transaction of transactions) {
+      const split = transaction.attributes.transactions[0];
+      if (!split) continue;
+
+      for (const charge of chargesByAmount.get(getSignedCents(split)) ?? []) {
+        const breakdown = this.scoreCharge(split, charge);
+        if (breakdown) {
+          candidates.push({ transaction, charge, breakdown, confidence: sumBreakdown(breakdown) });
+        }
+      }
+    }
+    candidates.sort((a, b) => b.confidence - a.confidence);
+
+    const matches = new Map<FireflyTransaction, OrderMatch>();
+    const usedCharges = new Set<AmazonCharge>();
+    const ambiguous = new Set<FireflyTransaction>();
+
+    for (const candidate of candidates) {
+      const { transaction, charge, breakdown, confidence } = candidate;
+      if (matches.has(transaction) || ambiguous.has(transaction) || usedCharges.has(charge)) {
+        continue;
+      }
+
+      const hasRival = candidates.some(
+        (other) =>
+          other.transaction === transaction &&
+          !usedCharges.has(other.charge) &&
+          getOrderKey(other.charge) !== getOrderKey(charge) &&
+          confidence - other.confidence <= AmazonOrderExtender.AMBIGUOUS_FALLBACK_DELTA
+      );
+      if (hasRival) {
+        ambiguous.add(transaction);
+        continue;
+      }
+
+      matches.set(transaction, { orders: charge.orders, confidence, breakdown });
+      usedCharges.add(charge);
+    }
+
+    return { matches, ambiguous };
+  }
+
+  private scoreCharge(
+    split: FireflyTransactionSplit,
+    charge: AmazonCharge
+  ): ConfidenceBreakdown | null {
+    // The booking date trails the charge by a few days, the receipt date (if imported) does not
+    const bookingDelay = daysBetween(charge.date, split.date);
+    if (
+      bookingDelay < -AmazonOrderExtender.CHARGE_MAX_DAYS_EARLY ||
+      bookingDelay > AmazonOrderExtender.CHARGE_MAX_DAYS_LATE
+    ) {
+      return null;
+    }
+    const distance = Math.min(
+      Math.abs(bookingDelay),
+      split.due_date ? Math.abs(daysBetween(charge.date, split.due_date)) : Infinity
+    );
+
+    const hasOrderId = charge.orders.some((order) => split.description.includes(order.orderId));
+
+    return {
+      chargeMatch: AmazonOrderExtender.CHARGE_MATCH_WEIGHT,
+      orderIdMatch: hasOrderId ? AmazonOrderExtender.ORDER_ID_MATCH_WEIGHT : 0,
+      amountMatch: AmazonOrderExtender.AMOUNT_MATCH_WEIGHT,
+      exactAmountBonus: AmazonOrderExtender.EXACT_AMOUNT_BONUS_WEIGHT,
+      dateProximity:
+        AmazonOrderExtender.DATE_PROXIMITY_MAX_WEIGHT *
+        (1 - distance / (AmazonOrderExtender.CHARGE_MAX_DAYS_LATE + 1)),
+      itemTitleMatch: 0,
+    };
+  }
+
+  /**
+   * Compare a single transaction with the order totals.
+   */
+  private matchOrderTotal(
+    split: FireflyTransactionSplit,
+    orders: AmazonOrder[]
+  ): OrderMatch | null {
+    const amount = Math.abs(parseFloat(split.amount));
+    const transactionDate = new Date(split.date);
+
+    let best: OrderMatch | null = null;
+    let runnerUpConfidence = 0;
+
+    for (const order of orders) {
+      const { confidence, breakdown } = this.calculateMatchConfidence(
+        amount,
+        transactionDate,
+        split.description,
+        order
+      );
+      if (confidence <= AmazonOrderExtender.MATCH_THRESHOLD) continue;
+
+      // A refund only belongs to an order total if it names the order
+      if (split.type === 'deposit' && breakdown.orderIdMatch === 0) continue;
+
+      if (!best || confidence > best.confidence) {
+        runnerUpConfidence = best?.confidence ?? 0;
+        best = { orders: [order], confidence, breakdown };
+      } else {
+        runnerUpConfidence = Math.max(runnerUpConfidence, confidence);
+      }
+    }
+
+    if (
+      best &&
+      best.breakdown.orderIdMatch === 0 &&
+      best.confidence - runnerUpConfidence <= AmazonOrderExtender.AMBIGUOUS_FALLBACK_DELTA
+    ) {
+      return null;
+    }
+
+    return best;
+  }
+
   private calculateMatchConfidence(
     transactionAmount: number,
     transactionDate: Date,
     description: string,
     order: AmazonOrder
-  ): {
-    confidence: number;
-    breakdown: {
-      orderIdMatch: number;
-      amountMatch: number;
-      exactAmountBonus: number;
-      dateProximity: number;
-      itemTitleMatch: number;
-    };
-  } {
-    const breakdown = {
+  ): { confidence: number; breakdown: ConfidenceBreakdown } {
+    const breakdown: ConfidenceBreakdown = {
+      chargeMatch: 0,
       orderIdMatch: 0,
       amountMatch: 0,
       exactAmountBonus: 0,
@@ -389,16 +553,7 @@ export class AmazonOrderExtender {
       if (breakdown.itemTitleMatch > 0) break;
     }
 
-    const confidence = Math.min(
-      breakdown.orderIdMatch +
-        breakdown.amountMatch +
-        breakdown.exactAmountBonus +
-        breakdown.dateProximity +
-        breakdown.itemTitleMatch,
-      1
-    );
-
-    return { confidence, breakdown };
+    return { confidence: sumBreakdown(breakdown), breakdown };
   }
 
   private getCalendarDayDifference(firstDate: Date, secondDate: Date): number {
@@ -452,7 +607,7 @@ export class AmazonOrderExtender {
         };
 
         if (match.newNotes) {
-          updateData.notes = match.newNotes;
+          updateData.notes = appendNotes(currentSplit?.notes, match.newNotes);
         }
 
         await this.fireflyApi.updateTransaction(match.transactionId, match.journalId, updateData);

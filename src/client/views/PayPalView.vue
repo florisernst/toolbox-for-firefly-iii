@@ -355,7 +355,7 @@
             :source-empty-title="t('views.paypal.unmatchedSourceEmptyTitle')"
             :source-empty-subtitle="t('views.paypal.unmatchedSourceEmptySubtitle')"
             :source-items="payPalManualSourceItems"
-            :selected-source-id="manualMatching.selectedSourceId.value"
+            :selected-source-ids="manualMatching.selectedSourceIds.value"
             :transaction-title="t('common.manualMatching.fireflyTransactionsTitle')"
             :transaction-empty-title="t('common.manualMatching.fireflyTransactionsEmptyTitle')"
             :transaction-empty-subtitle="
@@ -490,14 +490,15 @@ const manualMatching = useManualMatchAssignments<PayPalTransaction, PayPalMatchR
   customNotes,
   adapter: {
     getSourceId: getPayPalTransactionIdentity,
-    getMatchedSource: (result) => result.matchedPayPalTransaction,
+    getMatchedSources: (result) =>
+      result.matchedPayPalTransaction ? [result.matchedPayPalTransaction] : [],
     isMatched: (result) => !!result.matchedPayPalTransaction,
     isManualMatch: (result) => result.matchMethod === 'manual',
-    createManualResult: ({ transactionId, transaction, source }) =>
+    createManualResult: ({ transactionId, transaction, sources }) =>
       createPayPalMatchResult({
         transactionId,
         transaction,
-        matchedPayPalTransaction: source,
+        matchedPayPalTransaction: sources[0],
         matchConfidence: MANUAL_MATCH_CONFIDENCE,
         matchMethod: 'manual',
       }),

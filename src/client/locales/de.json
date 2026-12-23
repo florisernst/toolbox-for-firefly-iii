@@ -162,7 +162,8 @@
       "fireflyTransactionsEmptyTitle": "Keine nicht zugeordneten Firefly-Transaktionen mehr",
       "fireflyTransactionsEmptySubtitle": "Alles ist bereits zugeordnet oder wurde schon angewendet.",
       "currentAssignmentsTitle": "Aktuelle manuelle Zuordnungen",
-      "noAssignmentsTitle": "Noch keine manuellen Zuordnungen"
+      "noAssignmentsTitle": "Noch keine manuellen Zuordnungen",
+      "selectedTotal": "Summe: {amount}"
     },
     "status": {
       "connected": "Verbunden",
@@ -429,7 +430,7 @@
         },
         "manualMatch": {
           "title": "Manuelle Bestellzuordnung",
-          "subtitle": "Nicht zugeordnete Bestellungen und Transaktionen verknüpfen"
+          "subtitle": "Eine oder mehrere Bestellungen mit einer Transaktion verknüpfen"
         }
       },
       "uploadTitle": "Amazon-Bestellungen JSON hochladen",
@@ -444,7 +445,7 @@
       "loadingText": "Amazon-Transaktionen werden abgerufen...",
       "alreadyProcessedHint": "Transaktionen mit dem Tag 'Toolbox for FFIII: Amazon Extender' werden ausgeschlossen",
       "clickToMatch": "Klicken Sie auf 'Transaktionen zuordnen', um Übereinstimmungen zwischen Ihren Amazon-Bestellungen und Firefly-Transaktionen zu finden",
-      "matchedOrder": "Zugeordnete Bestellung:",
+      "matchedOrder": "Zugeordnete Bestellung(en):",
       "orderItems": "Bestellartikel:",
       "newDescription": "Neue Beschreibung:",
       "newNotes": "Neue Notizen:",
@@ -459,6 +460,7 @@
       "unmatchedSourceEmptyTitle": "Keine nicht zugeordneten Amazon-Bestellungen mehr",
       "unmatchedSourceEmptySubtitle": "Alle hochgeladenen Bestellungen sind bereits zugeordnet oder wurden schon angewendet.",
       "breakdown": {
+        "chargeMatch": "Übereinstimmung mit aufgeführter Zahlung",
         "orderIdMatch": "Bestell-ID-Übereinstimmung",
         "itemTitleMatch": "Artikeltitel-Übereinstimmung"
       }
