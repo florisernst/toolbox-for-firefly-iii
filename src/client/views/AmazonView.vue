@@ -951,4 +951,12 @@ function getAmazonBreakdownItems(breakdown: AmazonConfidenceBreakdown): Breakdow
   min-height: 0;
   overflow: hidden;
 }
+
+/* Same breakpoint as in ManualMatchBoard */
+@media (max-width: 1260px) {
+  .manual-match-step {
+    height: auto;
+    overflow: visible;
+  }
+}
 </style>

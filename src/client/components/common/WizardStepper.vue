@@ -8,7 +8,7 @@
     <!-- Fixed Navigation at Bottom -->
     <div class="wizard-controls">
       <v-card rounded="lg">
-        <v-card-text class="d-flex justify-space-between align-center py-4">
+        <v-card-text class="wizard-controls-bar">
           <v-btn
             variant="text"
             color="error"
@@ -19,8 +19,8 @@
             {{ t('common.buttons.startOver') }}
           </v-btn>
 
-          <div class="d-flex align-center ga-3">
-            <div class="d-flex align-center ga-2">
+          <div class="wizard-controls-main">
+            <div class="wizard-controls-status">
               <span class="text-body-2 text-medium-emphasis">
                 {{
                   t('components.wizardStepper.stepXOfY', {
@@ -37,7 +37,7 @@
               </template>
             </div>
 
-            <div class="d-flex ga-2">
+            <div class="wizard-controls-buttons">
               <v-btn
                 v-if="currentStep > 1"
                 variant="outlined"
@@ -152,5 +152,51 @@ function reset() {
 
 .wizard-controls {
   flex-shrink: 0;
+}
+
+.wizard-controls-bar,
+.wizard-controls-main,
+.wizard-controls-status,
+.wizard-controls-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.wizard-controls-bar {
+  justify-content: space-between;
+  padding-block: 16px;
+}
+
+.wizard-controls-main {
+  gap: 12px;
+}
+
+/* Phones: status next to "start over", the other buttons below */
+@media (max-width: 600px) {
+  .wizard-controls-bar {
+    padding: 8px;
+  }
+
+  .wizard-controls-main {
+    display: contents;
+  }
+
+  .wizard-controls-status {
+    flex: 1;
+    gap: 0 8px;
+  }
+
+  .wizard-controls-buttons {
+    flex: 1 0 100%;
+  }
+
+  .wizard-controls :deep(.v-btn) {
+    padding-inline: 10px;
+    font-size: 0.75rem;
+    letter-spacing: normal;
+  }
 }
 </style>

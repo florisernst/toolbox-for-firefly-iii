@@ -273,6 +273,7 @@
             :key="assignment.id"
             rounded="lg"
             variant="outlined"
+            class="flex-shrink-0"
           >
             <v-card-text class="d-flex justify-space-between align-center flex-wrap ga-3">
               <div class="manual-match-assignment-copy">
@@ -573,9 +574,9 @@ function formatCount(filtered: number, total: number, query: string): string {
 }
 
 .manual-match-assignments-card {
-  flex: 0 0 188px;
+  flex: 0 0 auto;
   min-height: 188px;
-  max-height: 188px;
+  max-height: max(188px, 35%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -602,7 +603,21 @@ function formatCount(filtered: number, total: number, query: string): string {
   padding-right: 4px;
 }
 
+/* Without room for three columns, the page scrolls instead of squeezing everything into view */
 @media (max-width: 1260px) {
+  .manual-match-board {
+    flex: none;
+    overflow: visible;
+  }
+
+  .manual-match-column {
+    max-height: 60vh;
+  }
+
+  .manual-match-assignments-card {
+    max-height: none;
+  }
+
   .manual-match-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -615,6 +630,22 @@ function formatCount(filtered: number, total: number, query: string): string {
 @media (max-width: 960px) {
   .manual-match-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .manual-match-header {
+    flex-wrap: wrap;
+  }
+
+  .manual-match-header-title {
+    flex: 1;
+  }
+
+  .manual-match-header-search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 </style>
