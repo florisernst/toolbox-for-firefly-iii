@@ -135,6 +135,12 @@ router.get('/tools', (_req: Request, res: Response) => {
       description: 'Extend PayPal transaction descriptions with payment details',
     },
     {
+      name: 'klarnaExtender',
+      available: isFireflyConfigured(),
+      requiresConfig: ['FIREFLY_API_URL', 'FIREFLY_API_TOKEN'],
+      description: 'Extend Klarna transaction descriptions with shop and item details',
+    },
+    {
       name: 'bankConverter',
       available: true, // Always available - runs client-side, Firefly only needed for direct import
       requiresConfig: [],

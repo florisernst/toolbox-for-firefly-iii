@@ -58,6 +58,12 @@ const routes: RouteRecordRaw[] = [
     meta: getToolMeta('/paypal'),
   },
   {
+    path: '/klarna',
+    name: 'Klarna',
+    component: () => import('../views/KlarnaView.vue'),
+    meta: getToolMeta('/klarna'),
+  },
+  {
     path: '/converter',
     name: 'Converter',
     component: () => import('../views/ConverterView.vue'),

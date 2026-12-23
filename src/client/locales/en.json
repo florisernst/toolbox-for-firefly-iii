@@ -48,7 +48,8 @@
       "confirmImport": "Confirm Import",
       "manualMatching": "Manual Matching",
       "createManualMatch": "Create Manual Match",
-      "removeManualMatch": "Remove Manual Match"
+      "removeManualMatch": "Remove Manual Match",
+      "configureDateRange": "Configure Date Range"
     },
     "labels": {
       "username": "Username",
@@ -129,7 +130,12 @@
       "previewRowNumber": "Preview row {row}",
       "enterTan": "Enter TAN",
       "search": "Search",
-      "manualMatch": "Manual Match"
+      "manualMatch": "Manual Match",
+      "ordersPreview": "Orders Preview",
+      "countOrders": "{count} orders",
+      "items": "Items",
+      "newDescription": "New Description",
+      "newNotes": "New Notes"
     },
     "messages": {
       "fetching": "Fetching...",
@@ -147,6 +153,7 @@
       "readyToMatch": "Ready to match",
       "matchingTransaction": "Matching transaction {current} of {total}...",
       "clickToMatchPaypal": "Click 'Match Transactions' to find matches between your PayPal activity and Firefly transactions",
+      "clickToMatchKlarna": "Click 'Match Transactions' to find matches between your Klarna orders and Firefly transactions",
       "noDataToPreview": "No data to preview",
       "noPreviewAvailable": "No preview available",
       "importComplete": "Import Complete",
@@ -155,7 +162,11 @@
       "pleaseConfirmInBankingApp": "Please confirm in your banking app",
       "processing": "Processing...",
       "noSearchResults": "No matching items found",
-      "tryDifferentSearch": "Try a different search term."
+      "tryDifferentSearch": "Try a different search term.",
+      "noOrdersLoaded": "No orders loaded",
+      "matchesFound": "Found {matches} matches out of {total} transactions",
+      "descriptionsUpdated": "Updated {successful} descriptions",
+      "descriptionsUpdatedWithFailed": "Updated {successful} descriptions, {failed} failed"
     },
     "manualMatching": {
       "fireflyTransactionsTitle": "Unmatched Firefly Transactions",
@@ -224,6 +235,11 @@
     "ai": {
       "acknowledgmentRequired": "Data Sharing Acknowledgment Required",
       "acknowledgmentMessage": "This feature uses an external AI provider ({provider}) which requires sending your transaction data to third-party servers. Please review and acknowledge the data sharing policy before using AI features."
+    },
+    "confidenceBreakdown": {
+      "amountMatch": "Amount Match:",
+      "dateProximity": "Date Proximity:",
+      "nameMatch": "Name Match:"
     }
   },
   "settings": {
@@ -271,6 +287,7 @@
     "tags": "AI Tag Suggestions",
     "amazon": "Amazon Order Extender",
     "paypal": "PayPal Extender",
+    "klarna": "Klarna Extender",
     "converter": "CSV Importer",
     "fints": "FinTS Importer",
     "settings": "Settings",
@@ -281,6 +298,7 @@
     "tagSuggestions": "Tag suggestions",
     "orderDetails": "Order details",
     "paymentDetails": "Payment details",
+    "purchaseDetails": "Purchase details",
     "importBankExports": "Import bank exports",
     "directBankImport": "Direct bank import"
   },
@@ -298,6 +316,7 @@
         "aiTags": "Receive intelligent tag recommendations based on transaction content.",
         "amazonExtender": "Match Amazon transactions with order details for better descriptions.",
         "paypalExtender": "Match PayPal transactions with activity report details for better descriptions.",
+        "klarnaExtender": "Match Klarna payments with your Klarna purchases for better descriptions.",
         "csvImporter": "Convert and import bank CSV exports into Firefly III with column mapping and transformations.",
         "fintsImporter": "Connect directly to your German bank via FinTS/HBCI to import transactions."
       },
@@ -435,12 +454,8 @@
       },
       "uploadTitle": "Upload Amazon Orders JSON",
       "acceptLabel": "JSON files only",
-      "ordersPreview": "Orders Preview",
-      "noOrdersLoaded": "No orders loaded",
       "uploadFileToPreview": "Upload your Amazon order export JSON file to see a preview",
-      "ordersCount": "{count} orders",
       "orderID": "Order ID",
-      "items": "Items",
       "showingFirst10": "Showing first 10 of {total} orders",
       "loadingText": "Fetching Amazon transactions...",
       "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: Amazon Extender' will be excluded",
@@ -486,33 +501,69 @@
       "transactionCode": "Transaction Code",
       "matchedPaypal": "Matched PayPal",
       "paypalDetails": "PayPal Details",
-      "newDescription": "New Description",
-      "newNotes": "New Notes",
       "confidenceBreakdown": {
         "paymentMatch": "Card or Bank Payment Match:",
         "transactionCode": "Transaction Code:",
         "bankReference": "Bank Reference:",
-        "amountMatch": "Amount Match:",
         "exactAmountBonus": "Exact Amount Bonus:",
-        "dateProximity": "Date Proximity:",
-        "nameMatch": "Name Match:",
         "total": "Total:"
       },
       "messages": {
         "transactionsLoaded": "Loaded {count} PayPal transactions",
         "failedToUpload": "Failed to upload transactions",
-        "matchesFound": "Found {matches} matches out of {total} transactions",
-        "descriptionsUpdated": "Updated {successful} descriptions",
-        "descriptionsUpdatedWithFailed": "Updated {successful} descriptions, {failed} failed",
         "manualMatchCreated": "Manual PayPal match created",
         "manualMatchRemoved": "Manual PayPal match removed"
-      },
-      "buttons": {
-        "configureDateRange": "Configure Date Range"
       },
       "unmatchedSourceTitle": "Unmatched PayPal Records",
       "unmatchedSourceEmptyTitle": "No unmatched PayPal records left",
       "unmatchedSourceEmptySubtitle": "All uploaded PayPal records are already matched or have been applied."
+    },
+    "klarna": {
+      "steps": {
+        "uploadFiles": {
+          "title": "Upload Purchases",
+          "subtitle": "Load Klarna export or emails"
+        },
+        "manualMatch": {
+          "title": "Manual Klarna Match",
+          "subtitle": "Link one or more Klarna orders to a transaction"
+        }
+      },
+      "uploadTitle": "Upload Klarna Purchases",
+      "acceptLabel": "Export of the Klarna website (.json) or saved emails (.eml, .msg), several at once",
+      "uploadFileToPreview": "Upload an export of the Klarna website or saved payment emails from Klarna to see a preview",
+      "skippedFiles": "{count} files without a Klarna order:",
+      "skipReasons": {
+        "notKlarna": "no Klarna purchases found",
+        "unreadable": "file could not be read"
+      },
+      "shop": "Shop",
+      "reference": "Payment Reference",
+      "returns": "Returns",
+      "fees": "Late fees",
+      "loadingText": "Fetching Klarna transactions...",
+      "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: Klarna Extender' will be excluded",
+      "matchedKlarna": "Matched Klarna Order",
+      "klarnaDetails": "Klarna Details",
+      "relatedPayments": "Other payments with the same reference",
+      "confidenceBreakdown": {
+        "reference": "Payment Reference:"
+      },
+      "messages": {
+        "ordersLoaded": "Loaded {count} Klarna orders",
+        "failedToUpload": "Failed to upload Klarna purchases",
+        "manualMatchCreated": "Manual Klarna match created",
+        "manualMatchRemoved": "Manual Klarna match removed"
+      },
+      "unmatchedSourceTitle": "Unmatched Klarna Orders",
+      "unmatchedSourceEmptyTitle": "No unmatched Klarna orders left",
+      "unmatchedSourceEmptySubtitle": "All uploaded Klarna orders are already matched or have been applied.",
+      "returned": "returned",
+      "userScript": {
+        "hint": "The user script for Tampermonkey adds an export button to the payments page of the Klarna website.",
+        "install": "Install user script",
+        "open": "Open Klarna"
+      }
     },
     "converter": {
       "uploadTitle": "Bank Export CSV",

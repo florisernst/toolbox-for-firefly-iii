@@ -292,6 +292,7 @@ describe('sessionStore', () => {
 
       expect(stats).toHaveProperty('amazonExtenders');
       expect(stats).toHaveProperty('paypalExtenders');
+      expect(stats).toHaveProperty('klarnaExtenders');
       expect(stats).toHaveProperty('fintsClients');
       expect(stats).toHaveProperty('fintsDialogStates');
       expect(stats).toHaveProperty('transactionCacheSessions');

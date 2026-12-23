@@ -26,6 +26,9 @@ export {
   paypalUploadCsvSchema,
   paypalMatchSchema,
   paypalApplySchema,
+  // Klarna schemas
+  klarnaMatchSchema,
+  klarnaApplySchema,
   // FinTS schemas
   fintsConnectSchema,
   fintsFetchSchema,
@@ -60,6 +63,8 @@ export type {
   PayPalUploadCsvBody,
   PayPalMatchBody,
   PayPalApplyBody,
+  KlarnaMatchBody,
+  KlarnaApplyBody,
   FinTSConnectBody,
   FinTSFetchBody,
   FinTSSubmitTanBody,

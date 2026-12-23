@@ -114,6 +114,16 @@ export const TOOL_UI_CONFIG: Record<string, ToolUIConfig> = {
     route: '/paypal',
     requiresAI: false,
   },
+  klarnaExtender: {
+    id: 'klarnaExtender',
+    titleKey: 'navigation.klarna',
+    subtitleKey: 'navigation.purchaseDetails',
+    descriptionKey: 'views.home.toolDescriptions.klarnaExtender',
+    icon: 'mdi-email-outline',
+    color: 'pink',
+    route: '/klarna',
+    requiresAI: false,
+  },
   bankConverter: {
     id: 'bankConverter',
     titleKey: 'navigation.converter',
@@ -144,6 +154,7 @@ const TOOL_ORDER = [
   'aiTagSuggestions',
   'amazonExtender',
   'paypalExtender',
+  'klarnaExtender',
   'bankConverter',
   'fintsImporter',
 ];

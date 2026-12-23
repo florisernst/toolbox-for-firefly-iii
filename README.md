@@ -11,7 +11,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 
-Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via Amazon/PayPal exports.
+Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via Amazon/PayPal exports and Klarna emails.
 
 > [!WARNING]
 > **AI-Generated Code Disclosure**
@@ -33,6 +33,7 @@ Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools 
     - [AI Tag Suggestions](#ai-tag-suggestions)
     - [Amazon Order Extender](#amazon-order-extender)
     - [PayPal Extender](#paypal-extender)
+    - [Klarna Extender](#klarna-extender)
     - [CSV Importer](#csv-importer)
     - [FinTS Importer](#fints-importer)
   - [Installation](#installation)
@@ -77,6 +78,20 @@ Enriches transactions with Amazon order details (item names, IDs). Requires JSON
 ### PayPal Extender
 
 Adds merchant names, emails, and transaction IDs to Firefly III transactions using PayPal CSV activity exports. Matches the amount charged to the card or bank account, so purchases in foreign currencies or partly paid from the PayPal balance are found too, as well as refunds.
+
+### Klarna Extender
+
+Adds shop, items and order numbers to payments made to Klarna, using a JSON export of the Klarna website, saved payment emails from Klarna (`.eml`, or `.msg` from Outlook; German emails only), or both. Forwarded emails work too, which covers purchases of other people. Bank transfers are matched by payment reference, direct debits and card payments by amount, date and shop, and refunds by the earlier payment. Points out references that were paid more than once.
+
+The JSON export comes from a user script for [Tampermonkey](https://www.tampermonkey.net), which the toolbox serves at `/klarna-purchase-exporter.user.js`:
+
+1. Click **Install user script** on the Klarna Extender page and confirm in Tampermonkey.
+2. Log in at <https://app.klarna.com/manage-payments>. If the page was already open, reload it.
+3. At the bottom left, choose a year (of the payment) or **All years** and click **Export purchases (JSON)**.
+
+Tampermonkey updates the script from the toolbox after the toolbox itself was updated. For this, `APP_URL` or `CORS_ORIGINS` should contain the address you open the toolbox with.
+
+The script only reads, and sends nothing anywhere except to Klarna. It uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
 
 ### CSV Importer
 

@@ -2,6 +2,10 @@ import type {
   AmazonOrder,
   AmazonMatchResult,
   ConfidenceBreakdown as AmazonConfidenceBreakdown,
+  KlarnaConfidenceBreakdown,
+  KlarnaMatchResult,
+  KlarnaOrder,
+  KlarnaRelatedPayment,
   PayPalConfidenceBreakdown,
   PayPalMatchResult,
   PayPalTransaction,
@@ -14,6 +18,9 @@ export const MANUAL_MATCH_CONFIDENCE = 1;
 
 const AMAZON_MAX_ITEM_LENGTH = 50;
 const PAYPAL_MAX_DESC_LENGTH = 50;
+const KLARNA_MAX_ITEM_LENGTH = 50;
+// Firefly III accepts 1000 characters
+const KLARNA_MAX_DESCRIPTION_LENGTH = 1000;
 
 export function getAmazonOrderIdentity(order: AmazonOrder): string {
   return order.orderId;
@@ -238,4 +245,123 @@ export function createPayPalUnmatchedResult(args: {
     confidenceBreakdown: undefined,
     matchMethod: 'automatic',
   });
+}
+
+export function getKlarnaOrderIdentity(order: KlarnaOrder): string {
+  return order.id;
+}
+
+const truncate = (text: string, length: number): string =>
+  text.length > length ? `${text.substring(0, length - 3)}...` : text;
+
+export function buildKlarnaSuggestedDetails(
+  orders: KlarnaOrder[],
+  transaction: FireflyTransactionSplit
+): { description: string; notes: string } {
+  const booked = Math.abs(parseFloat(transaction.amount));
+  const isSame = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  const isLateFee = orders.length === 1 && isSame(booked, orders[0].fees ?? 0);
+  const prefix = transaction.type === 'deposit' ? 'Refund ' : isLateFee ? 'Late fee ' : '';
+
+  const description = orders
+    .map((order) => {
+      // Name what was kept, unless everything went back
+      const kept = order.items.filter((item) => !item.returned);
+      const items = (kept.length > 0 ? kept : order.items).map(({ title }) =>
+        truncate(title, KLARNA_MAX_ITEM_LENGTH)
+      );
+      return items.length ? `${order.merchant}: ${items.join(', ')}` : order.merchant;
+    })
+    .join(' | ');
+  const notes = orders.map(buildKlarnaOrderNotes);
+
+  const isExpected =
+    orders.length === 1
+      ? orders[0].amountsDue.some((amount) => isSame(booked, amount))
+      : isSame(
+          booked,
+          orders.reduce((sum, order) => sum + order.total, 0)
+        );
+  if (!isExpected) {
+    notes.push(
+      `Booked amount: ${booked.toFixed(2)} ${transaction.currency_code} (differs from the amount due)`
+    );
+  }
+
+  return {
+    description: truncate(`${prefix}${description}`, KLARNA_MAX_DESCRIPTION_LENGTH),
+    notes: notes.join('\n\n'),
+  };
+}
+
+function buildKlarnaOrderNotes(order: KlarnaOrder): string {
+  const money = (amount: number) => `${amount.toFixed(2)} ${order.currency}`;
+  const lines = [`Klarna Payment: ${order.id}`, `Shop: ${order.merchant}`];
+
+  if (order.orderDate) lines.push(`Order date: ${order.orderDate}`);
+  if (order.merchantOrderReference) lines.push(`Shop order: ${order.merchantOrderReference}`);
+  if (order.klarnaOrderReference && order.klarnaOrderReference !== order.id) {
+    lines.push(`Klarna order: ${order.klarnaOrderReference}`);
+  }
+  if (order.items.length > 0) {
+    lines.push('', 'Items:');
+    lines.push(
+      ...order.items.map(
+        ({ title, amount, returned }) =>
+          `• ${title} (${money(amount)}${returned ? ', returned' : ''})`
+      )
+    );
+  }
+  lines.push('');
+  if (order.shipping) lines.push(`Shipping: ${money(order.shipping)}`);
+  if (order.discount) lines.push(`Discount: ${money(order.discount)}`);
+  if (order.returns) lines.push(`Returns: ${money(order.returns)}`);
+  if (order.fees) lines.push(`Late fees: ${money(order.fees)}`);
+  lines.push(`Total: ${money(order.total)}`);
+  if (order.payments && order.payments.length > 1) {
+    lines.push('', 'Instalments:');
+    lines.push(
+      ...order.payments.map(
+        ({ date, amount, paid }) => `• ${date}: ${money(amount)}${paid ? '' : ' (open)'}`
+      )
+    );
+  }
+
+  return lines.join('\n');
+}
+
+interface CreateKlarnaMatchResultArgs {
+  transactionId: string;
+  transaction: FireflyTransactionSplit;
+  matchedOrders: KlarnaOrder[];
+  matchConfidence?: number;
+  confidenceBreakdown?: KlarnaConfidenceBreakdown;
+  relatedPayments?: KlarnaRelatedPayment[];
+  matchMethod?: ExtenderMatchMethod;
+}
+
+export function createKlarnaMatchResult({
+  transactionId,
+  transaction,
+  matchedOrders,
+  matchConfidence = 0,
+  confidenceBreakdown,
+  relatedPayments = [],
+  matchMethod = 'automatic',
+}: CreateKlarnaMatchResultArgs): KlarnaMatchResult {
+  const suggested = matchedOrders.length
+    ? buildKlarnaSuggestedDetails(matchedOrders, transaction)
+    : { description: transaction.description, notes: '' };
+
+  return {
+    transactionId,
+    transaction,
+    matchedOrders,
+    matchConfidence,
+    confidenceBreakdown,
+    relatedPayments,
+    suggestedDescription: suggested.description,
+    suggestedNotes: suggested.notes,
+    matchMethod,
+  };
 }

@@ -1,9 +1,11 @@
 import express from 'express';
 import cors from 'cors';
+import { readFile } from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { config, validateConfig } from './config/index.js';
 import { loggers } from './utils/logger.js';
+import { addUpdateUrl } from './utils/userScript.js';
 import {
   errorHandler,
   createSessionMiddleware,
@@ -78,6 +80,23 @@ app.use('/api', routes);
 // Serve static files in production
 if (config.nodeEnv === 'production') {
   const clientPath = path.resolve(__dirname, '../client');
+
+  // The user script updates itself from the address it was installed from. Only configured
+  // addresses are written into it, because the Host header can be forged.
+  const userScriptPath = '/klarna-purchase-exporter.user.js';
+  app.get(userScriptPath, async (req, res) => {
+    const script = await readFile(path.join(clientPath, userScriptPath), 'utf8');
+    const origin = `${req.protocol}://${req.get('host')}`;
+    res
+      .type('text/javascript')
+      .set('Cache-Control', 'no-cache')
+      .send(
+        config.corsOrigins.includes(origin)
+          ? addUpdateUrl(script, `${origin}${userScriptPath}`)
+          : script
+      );
+  });
+
   app.use(express.static(clientPath));
 
   // SPA fallback - Express 5 requires named wildcard parameter

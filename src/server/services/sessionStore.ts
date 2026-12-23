@@ -4,6 +4,7 @@
  * Manages lifecycle and eviction of in-memory session-scoped data:
  * - Amazon order extenders
  * - PayPal extenders
+ * - Klarna extenders
  * - FinTS clients
  * - Transaction caches
  *
@@ -185,6 +186,9 @@ let amazonExtenders: SessionStore<unknown> | null = null;
 /** PayPal extenders */
 let paypalExtenders: SessionStore<unknown> | null = null;
 
+/** Klarna extenders */
+let klarnaExtenders: SessionStore<unknown> | null = null;
+
 /** FinTS clients */
 let fintsClients: SessionStore<unknown> | null = null;
 
@@ -215,6 +219,16 @@ export function getPayPalExtenderStore<T>(): SessionStore<T> {
     paypalExtenders = new SessionStore<unknown>('PayPalExtenders');
   }
   return paypalExtenders as SessionStore<T>;
+}
+
+/**
+ * Get or create the Klarna extenders store
+ */
+export function getKlarnaExtenderStore<T>(): SessionStore<T> {
+  if (!klarnaExtenders) {
+    klarnaExtenders = new SessionStore<unknown>('KlarnaExtenders');
+  }
+  return klarnaExtenders as SessionStore<T>;
 }
 
 /**
@@ -260,6 +274,10 @@ export async function clearSessionData(sessionId: string): Promise<void> {
     promises.push(paypalExtenders.delete(sessionId));
   }
 
+  if (klarnaExtenders?.has(sessionId)) {
+    promises.push(klarnaExtenders.delete(sessionId));
+  }
+
   if (fintsClients?.has(sessionId)) {
     promises.push(fintsClients.delete(sessionId));
   }
@@ -293,6 +311,10 @@ async function runCleanup(): Promise<void> {
 
   if (paypalExtenders) {
     totalEvicted += await paypalExtenders.evictExpired();
+  }
+
+  if (klarnaExtenders) {
+    totalEvicted += await klarnaExtenders.evictExpired();
   }
 
   if (fintsClients) {
@@ -355,6 +377,7 @@ export function getStoreStats(): Record<string, number> {
   return {
     amazonExtenders: amazonExtenders?.size ?? 0,
     paypalExtenders: paypalExtenders?.size ?? 0,
+    klarnaExtenders: klarnaExtenders?.size ?? 0,
     fintsClients: fintsClients?.size ?? 0,
     fintsDialogStates: fintsDialogStates?.size ?? 0,
     transactionCacheSessions: transactionCacheSessions.size,
