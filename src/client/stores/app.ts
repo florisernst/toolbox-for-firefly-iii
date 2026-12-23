@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
-import api from '../services/api';
+import api, { DEFAULT_REQUEST_TIMEOUT_SECONDS, setRequestTimeout } from '../services/api';
 import type { ToolStatus } from '@shared/types/app';
 import { themes, defaultThemeId, getThemeById, getVuetifyThemeName } from '../config/themes';
 import {
@@ -20,6 +20,8 @@ interface AppStatus {
   aiApiUrl: string;
   errors: string[];
   fireflyUrl: string;
+  fireflyTimeoutSeconds: number;
+  aiTimeoutSeconds: number;
 }
 
 export const useAppStore = defineStore(
@@ -42,6 +44,16 @@ export const useAppStore = defineStore(
     watch(locale, (newLocale) => {
       setI18nLocale(newLocale);
     });
+
+    // How long to wait for answers of the server (persisted)
+    const requestTimeoutSeconds = ref(DEFAULT_REQUEST_TIMEOUT_SECONDS);
+    watch(
+      requestTimeoutSeconds,
+      (seconds) => {
+        requestTimeoutSeconds.value = setRequestTimeout(seconds);
+      },
+      { flush: 'sync' }
+    );
 
     // Navigation state (persisted)
     const navigationDrawer = ref(true);
@@ -169,6 +181,7 @@ export const useAppStore = defineStore(
       themeId,
       darkMode,
       locale,
+      requestTimeoutSeconds,
       navigationDrawer,
       navigationRail,
       aiDataSharingAcknowledged,
@@ -210,6 +223,7 @@ export const useAppStore = defineStore(
         'themeId',
         'darkMode',
         'locale',
+        'requestTimeoutSeconds',
         'navigationDrawer',
         'navigationRail',
         'aiDataSharingAcknowledged',

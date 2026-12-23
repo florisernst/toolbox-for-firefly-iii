@@ -184,6 +184,7 @@
             action-color="success"
             action-icon="mdi-check-all"
             :action-loading="applying"
+            :action-progress="applyProgress"
             @toggle-select-all="toggleSelectAllMatches"
             @action="applySelected"
           />
@@ -419,6 +420,7 @@ import type {
   ManualMatchBoardItem,
 } from '../components/common/ManualMatchBoard.vue';
 import {
+  useBulkApply,
   useProgress,
   useSelection,
   useTransactionPreview,
@@ -459,7 +461,7 @@ const excludeProcessed = ref(true);
 const preview = useTransactionPreview();
 
 const matching = ref(false);
-const applying = ref(false);
+const { applying, progress: applyProgress, apply } = useBulkApply();
 const hasMatched = ref(false);
 const matchResults = ref<PayPalMatchResult[]>([]);
 const customDescriptions = reactive<Record<string, string>>({});
@@ -868,8 +870,6 @@ function removePayPalManualMatch(transactionId: string) {
 }
 
 async function applySelected() {
-  applying.value = true;
-
   try {
     const matches = matchResults.value
       .filter(
@@ -883,8 +883,7 @@ async function applySelected() {
         newNotes: customNotes[result.transactionId] || result.suggestedNotes,
       }));
 
-    const response = await api.post('/paypal/apply', { matches });
-    const result = response.data.data;
+    const result = await apply('/api/paypal/apply', { matches });
 
     showSnackbar(
       result.failed.length > 0
@@ -910,8 +909,6 @@ async function applySelected() {
       error instanceof Error ? error.message : t('common.errors.failedToApplyDescriptions'),
       'error'
     );
-  } finally {
-    applying.value = false;
   }
 }
 

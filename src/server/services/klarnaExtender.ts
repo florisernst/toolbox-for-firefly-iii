@@ -4,6 +4,7 @@ import { daysBetween, getSignedCents, toCents } from '../utils/matching.js';
 import { appendNotes } from '../utils/notes.js';
 import type { FireflyTransaction, FireflyTransactionSplit } from '../../shared/types/firefly.js';
 import type {
+  BulkUpdateProgress,
   BulkUpdateResult,
   KlarnaConfidenceBreakdown,
   KlarnaMatchResult,
@@ -369,7 +370,8 @@ export class KlarnaExtender {
       journalId: string;
       newDescription: string;
       newNotes?: string;
-    }>
+    }>,
+    onProgress?: BulkUpdateProgress
   ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = { successful: [], failed: [] };
 
@@ -406,6 +408,7 @@ export class KlarnaExtender {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
 
     return result;

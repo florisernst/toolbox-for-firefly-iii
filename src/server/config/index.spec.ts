@@ -13,6 +13,15 @@ async function loadConfigWithEnv(flag?: string) {
 }
 
 describe('server config', () => {
+  it('falls back to the default for unusable timeouts', async () => {
+    const { parseTimeoutSeconds } = await loadConfigWithEnv();
+
+    expect(parseTimeoutSeconds('90', 30)).toBe(90);
+    for (const value of [undefined, '', '0', '-5', 'abc']) {
+      expect(parseTimeoutSeconds(value, 30)).toBe(30);
+    }
+  });
+
   afterEach(() => {
     delete process.env.FINTS_LOG_REDACTION;
     vi.resetModules();

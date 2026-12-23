@@ -1,3 +1,4 @@
+import type { BulkUpdateProgress, BulkUpdateResult } from '../../shared/types/app.js';
 import type { Request, Response, NextFunction } from 'express';
 import { config } from '../config/index.js';
 import { createLogger } from '../utils/logger.js';
@@ -191,4 +192,25 @@ export function setupSSE(res: Response, _req?: Request): SSEWriter {
       cleanupCallbacks.push(callback);
     },
   };
+}
+
+/**
+ * Run a bulk update and stream its progress, followed by the result. The update is completed
+ * even if the client disconnects.
+ */
+export async function streamBulkUpdate(
+  res: Response,
+  total: number,
+  update: (onProgress: BulkUpdateProgress) => Promise<BulkUpdateResult>
+): Promise<void> {
+  const sse = setupSSE(res);
+  sse.send('progress', { current: 0, total });
+
+  try {
+    const result = await update((current) => sse.send('progress', { current, total }));
+    sse.send('complete', result);
+    sse.end();
+  } catch (error) {
+    sse.error(error instanceof Error ? error : 'Unknown error');
+  }
 }
