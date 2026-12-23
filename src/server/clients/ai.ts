@@ -6,9 +6,6 @@ const logger = createLogger('AIClient');
 
 let aiClient: OpenAI | null = null;
 
-// Timeout for AI requests (5 minutes for cold starts with Ollama)
-const AI_TIMEOUT_MS = 300000;
-
 export function getAIClient(): OpenAI {
   if (!isAIConfigured()) {
     throw new Error('AI is not configured. Please configure OpenAI or Ollama in settings.');
@@ -30,7 +27,7 @@ function createAIClient(): OpenAI {
     return new OpenAI({
       baseURL: `${config.ai.apiUrl}/v1`,
       apiKey: 'ollama', // Ollama doesn't require an API key but the SDK requires one
-      timeout: AI_TIMEOUT_MS,
+      timeout: config.ai.timeoutSeconds * 1000,
       maxRetries: 2,
     });
   }
@@ -40,7 +37,7 @@ function createAIClient(): OpenAI {
     return new OpenAI({
       apiKey: config.ai.apiKey,
       baseURL: config.ai.apiUrl || undefined,
-      timeout: AI_TIMEOUT_MS,
+      timeout: config.ai.timeoutSeconds * 1000,
       maxRetries: 2,
     });
   }

@@ -55,12 +55,14 @@ router.get('/status', async (_req: Request, res: Response) => {
     configured: boolean;
     fireflyConnected: boolean;
     fireflyUrl: string;
+    fireflyTimeoutSeconds: number;
     openaiConfigured: boolean;
     aiConfigured: boolean;
     aiConnected: boolean;
     aiProvider: string;
     aiModel: string;
     aiApiUrl: string;
+    aiTimeoutSeconds: number;
     fintsConfigured: boolean;
     authMethod: string;
     appUrl: string;
@@ -73,12 +75,14 @@ router.get('/status', async (_req: Request, res: Response) => {
       configured: validation.valid,
       fireflyConnected: fireflyConnection.success,
       fireflyUrl: config.firefly.apiUrl,
+      fireflyTimeoutSeconds: config.firefly.timeoutSeconds,
       openaiConfigured: isOpenAIConfigured(),
       aiConfigured: isAIConfigured(),
       aiConnected: aiConnection.success,
       aiProvider: config.ai.provider,
       aiModel: config.ai.model,
       aiApiUrl: config.ai.apiUrl,
+      aiTimeoutSeconds: config.ai.timeoutSeconds,
       fintsConfigured: isFinTSConfigured(),
       authMethod: config.auth.method,
       appUrl: config.appUrl,

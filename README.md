@@ -143,6 +143,7 @@ Configuration is handled through environment variables. Copy `.env.example` to `
 |----------|-------------|---------|
 | `FIREFLY_API_URL` | URL of your Firefly III instance | Required |
 | `FIREFLY_API_TOKEN` | Firefly III Personal Access Token | Required |
+| `FIREFLY_TIMEOUT_SECONDS` | How long to wait for a single answer from Firefly III | `30` |
 | `PORT` | Server port | `3000` |
 | `APP_URL` | Public URL (for OAuth callbacks) | `http://localhost:3000` |
 | `NODE_ENV` | `development` or `production` | `development` |
@@ -192,6 +193,7 @@ AI features (category and tag suggestions) require either OpenAI or a local Olla
 |----------|-------------|---------|
 | `AI_PROVIDER` | `openai` or `ollama` | Auto-detect |
 | `AI_MODEL` | Override model for any provider | - |
+| `AI_TIMEOUT_SECONDS` | How long to wait for an answer from the AI provider | `300` |
 
 **OpenAI**
 
@@ -280,10 +282,10 @@ This application is designed for single-tenant use. All users share the same Fir
 
 **504 Gateway Timeout**
 
-Long-running operations may exceed your proxy's default timeout. Increase the read timeout:
+Long-running operations may exceed your proxy's default timeout. Increase the read timeout to at least the timeout in the settings of the toolbox (600 seconds by default):
 
 ```nginx
-proxy_read_timeout 300s;
+proxy_read_timeout 600s;
 ```
 
 For very large datasets (10,000+ transactions), process in smaller date ranges.

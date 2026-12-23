@@ -177,7 +177,8 @@
       "anErrorOccurred": "Ein Fehler ist aufgetreten",
       "failedToGetSuggestions": "Fehler beim Abrufen der Vorschläge",
       "failedToMatchTransactions": "Fehler beim Zuordnen der Transaktionen",
-      "failedToApplyDescriptions": "Fehler beim Anwenden der Beschreibungen"
+      "failedToApplyDescriptions": "Fehler beim Anwenden der Beschreibungen",
+      "requestTimeout": "Keine Antwort innerhalb von {seconds} Sekunden. Der Server arbeitet möglicherweise noch daran. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen. Das Zeitlimit lässt sich in den Einstellungen erhöhen."
     },
     "steps": {
       "dateRange": "Datumsbereich",
@@ -257,7 +258,12 @@
     "authMethods": {
       "sso": "Single Sign-On",
       "firefly": "Firefly III OAuth"
-    }
+    },
+    "timeout": "Zeitlimit",
+    "seconds": "{count} Sekunden",
+    "requests": "Anfragen",
+    "requestTimeout": "Zeitlimit in Sekunden",
+    "requestTimeoutHint": "Wie lange dieser Browser auf die Toolbox wartet, {min} bis {max} Sekunden. Viele Änderungen auf einmal anzuwenden kann mehrere Sekunden pro Transaktion dauern."
   },
   "app": {
     "title": "Toolbox for Firefly III"
