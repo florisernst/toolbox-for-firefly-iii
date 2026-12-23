@@ -910,6 +910,11 @@ async function applySelected() {
 function getPayPalBreakdownItems(breakdown: PayPalConfidenceBreakdown): BreakdownItem[] {
   return [
     {
+      label: t('views.paypal.confidenceBreakdown.paymentMatch'),
+      value: breakdown.paymentMatch,
+      max: 0.3,
+    },
+    {
       label: t('views.paypal.confidenceBreakdown.transactionCode'),
       value: breakdown.transactionCodeMatch,
       max: 0.7,
