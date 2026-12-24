@@ -66,6 +66,14 @@ export interface ConverterState {
   importProgress: Ref<{ current: number; total: number } | null>;
 }
 
+export interface ImportResult {
+  successful: number;
+  /** Already in Firefly III */
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
 /**
  * Options for importing transactions to Firefly III
  */
@@ -106,9 +114,7 @@ export interface ConverterActions {
   /** Validate transformed data for Firefly import */
   validateForImport: () => ImportValidation;
   /** Import transactions to Firefly III */
-  importToFirefly: (
-    options?: ImportOptions
-  ) => Promise<{ successful: number; failed: number; errors: string[] }>;
+  importToFirefly: (options?: ImportOptions) => Promise<ImportResult>;
   /** Export the transformed CSV */
   exportCSV: () => string;
   /** Download the transformed CSV */
@@ -946,10 +952,11 @@ export function useConverter(): ConverterState & ConverterActions {
   /**
    * Import transactions to Firefly III with streaming progress
    */
-  async function importToFirefly(
-    options?: ImportOptions
-  ): Promise<{ successful: number; failed: number; errors: string[] }> {
-    const transactions = getTransformedData();
+  async function importToFirefly(options?: ImportOptions): Promise<ImportResult> {
+    // An empty value means that the field is not set in this row
+    const transactions = getTransformedData().map((tx) =>
+      Object.fromEntries(Object.entries(tx).filter(([, value]) => value !== ''))
+    );
 
     if (transactions.length === 0) {
       throw new Error('No transactions to import');
@@ -993,7 +1000,7 @@ export function useConverter(): ConverterState & ConverterActions {
 
           const decoder = new TextDecoder();
           let buffer = '';
-          let result: { successful: number; failed: number; errors: string[] } | null = null;
+          let result: ImportResult | null = null;
 
           const processChunk = (chunk: string) => {
             buffer += chunk;

@@ -130,6 +130,13 @@ export const converterImportSchema = z.object({
   options: importOptionsSchema.optional(),
 });
 
+/**
+ * Card statement as downloaded from the website of the bank
+ */
+export const cardStatementSchema = z.object({
+  content: z.string().min(1, 'Statement is required'),
+});
+
 // =============================================================================
 // Amazon Schemas
 // =============================================================================
@@ -593,6 +600,7 @@ export type DateRangeBody = z.infer<typeof dateRangeSchema>;
 export type CountTransactionsBody = z.infer<typeof countTransactionsSchema>;
 
 export type ConverterImportBody = z.infer<typeof converterImportSchema>;
+export type CardStatementBody = z.infer<typeof cardStatementSchema>;
 export type AmazonMatchBody = z.infer<typeof amazonMatchSchema>;
 export type AmazonApplyBody = z.infer<typeof amazonApplySchema>;
 export type PayPalUploadCsvBody = z.infer<typeof paypalUploadCsvSchema>;

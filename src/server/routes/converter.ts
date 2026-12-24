@@ -2,92 +2,17 @@ import { Router, Request, Response } from 'express';
 import { getFireflyApi } from '../clients/firefly.js';
 import { isFireflyConfigured } from '../config/index.js';
 import { asyncHandler, badRequest, setupSSE, importRateLimit } from '../middleware/index.js';
-import { createLogger } from '../utils/logger.js';
-import { validateBody, converterImportSchema, type ConverterImportBody } from '../utils/index.js';
+import {
+  validateBody,
+  converterImportSchema,
+  cardStatementSchema,
+  type ConverterImportBody,
+  type CardStatementBody,
+} from '../utils/index.js';
+import { convertCardStatement } from '../services/cardStatement.js';
+import { importTransactions } from '../services/importTransactions.js';
 
 const router = Router();
-const logger = createLogger('Converter');
-
-// Type for incoming transaction from client
-interface ImportTransaction {
-  type: string;
-  date: string;
-  amount: string;
-  description: string;
-  source_name?: string;
-  destination_name?: string;
-  source_iban?: string;
-  destination_iban?: string;
-  category_name?: string;
-  budget_name?: string;
-  tags?: string;
-  notes?: string;
-  currency_code?: string;
-  foreign_amount?: string;
-  foreign_currency_code?: string;
-  internal_reference?: string;
-  external_id?: string;
-  external_url?: string;
-  sepa_cc?: string;
-  sepa_ct_op?: string;
-  sepa_ct_id?: string;
-  sepa_db?: string;
-  sepa_country?: string;
-  sepa_ep?: string;
-  sepa_ci?: string;
-  sepa_batch_id?: string;
-  interest_date?: string;
-  book_date?: string;
-  process_date?: string;
-  due_date?: string;
-  payment_date?: string;
-  invoice_date?: string;
-}
-
-/**
- * Build transaction data object with only defined fields.
- * This ensures consistent hashing by not including undefined/null fields.
- */
-function buildTransactionData(tx: ImportTransaction, tags?: string[]): Record<string, unknown> {
-  const data: Record<string, unknown> = {
-    type: tx.type,
-    date: tx.date,
-    amount: tx.amount,
-    description: tx.description,
-  };
-
-  // Only add optional fields if they have actual values
-  if (tx.source_name) data.source_name = tx.source_name;
-  if (tx.destination_name) data.destination_name = tx.destination_name;
-  if (tx.source_iban) data.source_iban = tx.source_iban;
-  if (tx.destination_iban) data.destination_iban = tx.destination_iban;
-  if (tx.category_name) data.category_name = tx.category_name;
-  if (tx.budget_name) data.budget_name = tx.budget_name;
-  if (tags && tags.length > 0) data.tags = tags;
-  if (tx.notes) data.notes = tx.notes;
-  if (tx.currency_code) data.currency_code = tx.currency_code;
-  if (tx.foreign_amount) data.foreign_amount = tx.foreign_amount;
-  if (tx.foreign_currency_code) data.foreign_currency_code = tx.foreign_currency_code;
-  if (tx.internal_reference) data.internal_reference = tx.internal_reference;
-  if (tx.external_id) data.external_id = tx.external_id;
-  if (tx.external_url) data.external_url = tx.external_url;
-  if (tx.sepa_cc) data.sepa_cc = tx.sepa_cc;
-  if (tx.sepa_ct_op) data.sepa_ct_op = tx.sepa_ct_op;
-  if (tx.sepa_ct_id) data.sepa_ct_id = tx.sepa_ct_id;
-  if (tx.sepa_db) data.sepa_db = tx.sepa_db;
-  if (tx.sepa_country) data.sepa_country = tx.sepa_country;
-  if (tx.sepa_ep) data.sepa_ep = tx.sepa_ep;
-  if (tx.sepa_ci) data.sepa_ci = tx.sepa_ci;
-  if (tx.sepa_batch_id) data.sepa_batch_id = tx.sepa_batch_id;
-  if (tx.interest_date) data.interest_date = tx.interest_date;
-  if (tx.book_date) data.book_date = tx.book_date;
-  if (tx.process_date) data.process_date = tx.process_date;
-  if (tx.due_date) data.due_date = tx.due_date;
-  if (tx.payment_date) data.payment_date = tx.payment_date;
-  if (tx.invoice_date) data.invoice_date = tx.invoice_date;
-
-  return data;
-}
 
 // Middleware to check Firefly III configuration (optional for converter)
 const requireFirefly = (_req: Request, _res: Response, next: () => void) => {
@@ -113,65 +38,12 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const { transactions, options } = req.body as ConverterImportBody;
 
-    // Parse import options
-    const applyRules = options?.applyRules ?? true;
-    const errorIfDuplicate = options?.errorIfDuplicate ?? true;
-    // Import tags are added AFTER transaction creation to avoid affecting duplicate hash
-    const importTags = options?.tags
-      ? options.tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : [];
-
-    const fireflyApi = getFireflyApi();
+    const result = await importTransactions(getFireflyApi(), transactions, options);
     const results = {
-      successful: [] as string[],
-      failed: [] as Array<{ index: number; error: string }>,
+      successful: result.successful.map((row) => `Row ${row}`),
+      skipped: result.skipped.length,
+      failed: result.failed.map(({ row, error }) => ({ index: row - 1, error })),
     };
-
-    // Import transactions one by one to handle errors gracefully
-    for (let i = 0; i < transactions.length; i++) {
-      const tx = transactions[i];
-      try {
-        // Convert tags from comma-separated string to array (CSV tags only, NOT import tags)
-        // Import tags are added AFTER creation to avoid affecting duplicate hash calculation
-        const txTags = tx.tags
-          ? tx.tags
-              .split(',')
-              .map((t) => t.trim())
-              .filter(Boolean)
-          : [];
-        const tags = txTags.length > 0 ? txTags : undefined;
-
-        const txData = buildTransactionData(tx, tags);
-        const createdTx = await fireflyApi.createTransaction({
-          error_if_duplicate_hash: errorIfDuplicate,
-          apply_rules: applyRules,
-          fire_webhooks: true,
-          transactions: [
-            txData as Parameters<typeof fireflyApi.createTransaction>[0]['transactions'][0],
-          ],
-        });
-
-        // Add import tags AFTER creation so they don't affect duplicate hash
-        if (importTags.length > 0) {
-          try {
-            await fireflyApi.addTagsToTransaction(createdTx.id, importTags);
-          } catch {
-            // Tag addition failed, but transaction was created - don't count as failure
-            logger.warn(`Failed to add import tags to transaction ${createdTx.id}`);
-          }
-        }
-
-        results.successful.push(`Row ${i + 1}`);
-      } catch (error) {
-        results.failed.push({
-          index: i,
-          error: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    }
 
     res.json({
       success: true,
@@ -198,79 +70,48 @@ router.post(
     try {
       const { transactions, options } = req.body as ConverterImportBody;
 
-      // Parse import options
-      const applyRules = options?.applyRules ?? true;
-      const errorIfDuplicate = options?.errorIfDuplicate ?? true;
-      // Import tags are added AFTER transaction creation to avoid affecting duplicate hash
-      const importTags = options?.tags
-        ? options.tags
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean)
-        : [];
-
-      const fireflyApi = getFireflyApi();
-      const results = {
-        successful: 0,
-        failed: 0,
-        errors: [] as string[],
-      };
-
-      // Send initial progress
       sse.send('progress', { current: 0, total: transactions.length });
+      const result = await importTransactions(getFireflyApi(), transactions, options, (current) =>
+        sse.send('progress', { current, total: transactions.length })
+      );
 
-      // Import transactions one by one with progress updates
-      for (let i = 0; i < transactions.length; i++) {
-        const tx = transactions[i];
-        try {
-          // Convert tags from comma-separated string to array (CSV tags only, NOT import tags)
-          // Import tags are added AFTER creation to avoid affecting duplicate hash calculation
-          const txTags = tx.tags
-            ? tx.tags
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean)
-            : [];
-          const tags = txTags.length > 0 ? txTags : undefined;
-
-          const txData = buildTransactionData(tx, tags);
-          const createdTx = await fireflyApi.createTransaction({
-            error_if_duplicate_hash: errorIfDuplicate,
-            apply_rules: applyRules,
-            fire_webhooks: true,
-            transactions: [
-              txData as Parameters<typeof fireflyApi.createTransaction>[0]['transactions'][0],
-            ],
-          });
-
-          // Add import tags AFTER creation so they don't affect duplicate hash
-          if (importTags.length > 0) {
-            try {
-              await fireflyApi.addTagsToTransaction(createdTx.id, importTags);
-            } catch {
-              // Tag addition failed, but transaction was created - don't count as failure
-              logger.warn(`Failed to add import tags to transaction ${createdTx.id}`);
-            }
-          }
-
-          results.successful++;
-        } catch (error) {
-          results.failed++;
-          results.errors.push(
-            `Row ${i + 1}: ${error instanceof Error ? error.message : 'Unknown error'}`
-          );
-        }
-
-        // Send progress update after each transaction
-        sse.send('progress', { current: i + 1, total: transactions.length });
-      }
-
-      // Send final result
-      sse.send('result', results);
+      sse.send('result', {
+        successful: result.successful.length,
+        skipped: result.skipped.length,
+        failed: result.failed.length,
+        errors: result.failed.map(({ row, error }) => `Row ${row}: ${error}`),
+      });
       sse.end();
     } catch (error) {
       sse.error(error instanceof Error ? error.message : 'Failed to import transactions');
     }
+  })
+);
+
+/**
+ * POST /api/converter/card-statement
+ * Convert a credit card statement to a CSV that needs no further mapping
+ */
+router.post(
+  '/card-statement',
+  requireFirefly,
+  validateBody(cardStatementSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { content } = req.body as CardStatementBody;
+    const fireflyApi = getFireflyApi();
+    const [asset, expense, revenue] = await Promise.all([
+      fireflyApi.getAllAccounts('asset'),
+      fireflyApi.getAllAccounts('expense'),
+      fireflyApi.getAllAccounts('revenue'),
+    ]);
+
+    let csv: string;
+    try {
+      csv = convertCardStatement(content, { asset, expense, revenue });
+    } catch (error) {
+      throw badRequest(error instanceof Error ? error.message : 'Failed to read the statement');
+    }
+    res.json({ success: true, data: { csv } });
   })
 );
 

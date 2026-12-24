@@ -128,6 +128,16 @@ Transfers between the Klarna accounts are listed once. Create the accounts in Fi
 
 Generic CSV import tool with visual column mapping, data transformation rules, and preview. Configurations can be saved for reuse.
 
+With **Skip duplicates** switched on, transactions whose external ID and amount are in Firefly III already are left out, no matter how they were imported.
+
+#### Card statements
+
+Statements of the **Miles & More credit card** (Deutsche Bank, Germany) need no mapping. Upload the CSV from the website of the card: the importer recognizes it, checks that the transactions add up to the total, and assigns all columns.
+
+- The card has to be an asset account with the role **Credit card**. With several cards, enter the card number as account number, so that the right one is found. The last four digits are enough.
+- The monthly payment is not part of the statement. It comes with the transactions of the bank account, where a rule can turn it into a transfer to the card.
+- Import the statement before you use the extenders for Amazon, PayPal and Klarna, as they add details to existing transactions.
+
 #### Bank websites
 
 For some banks, a user script for Tampermonkey exports transactions from the website, where you are logged in yourself:
