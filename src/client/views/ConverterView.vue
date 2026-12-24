@@ -786,6 +786,10 @@
               <v-icon start>mdi-check</v-icon>
               {{ t('views.converter.imported', { count: importResults?.successful || 0 }) }}
             </v-chip>
+            <v-chip v-if="importResults?.skipped" color="info" variant="tonal">
+              <v-icon start>mdi-debug-step-over</v-icon>
+              {{ t('views.converter.skipped', { count: importResults.skipped }) }}
+            </v-chip>
             <v-chip v-if="importResults?.failed" color="error" variant="tonal">
               <v-icon start>mdi-alert</v-icon>
               {{ t('views.converter.failed', { count: importResults.failed }) }}
@@ -852,10 +856,12 @@ import {
   PreviewRowSelectorDialog,
 } from '../components/common';
 import { SwimlaneCard } from '../components/converter';
-import { useConverter } from '../composables/useConverter';
+import { useConverter, type ImportResult } from '../composables/useConverter';
+import api from '../services/api';
 import { useUserScriptImport } from '../composables/useUserScriptImport';
-import { saveBlobWithDialog } from '../utils';
+import { saveBlobWithDialog, validateFileSize } from '../utils';
 import { FIREFLY_COLUMNS } from '@shared/types/converter';
+import { cardStatementConfig, isCardStatement } from '@shared/utils/cardStatement';
 
 const { t } = useI18n();
 
@@ -907,7 +913,7 @@ const showHelpDialog = ref(false);
 const showPreviewRowDialog = ref(false);
 const showImportDialog = ref(false);
 const showImportResultsDialog = ref(false);
-const importResults = ref<{ successful: number; failed: number; errors: string[] } | null>(null);
+const importResults = ref<ImportResult | null>(null);
 
 // Watch for errors
 watch(
@@ -1079,7 +1085,26 @@ async function onFileUpload(file: File | File[] | null) {
     return;
   }
   const f = Array.isArray(file) ? file[0] : file;
+  if (await loadCardStatement(f)) return;
   await converter.parseCSV(f);
+}
+
+// Statements of credit cards need no mapping. Returns false for all other files.
+async function loadCardStatement(file: File): Promise<boolean> {
+  if (!validateFileSize(file).valid) return false;
+  const content = await file.text();
+  if (!isCardStatement(content)) return false;
+  try {
+    const response = await api.post('/converter/card-statement', { content });
+    converter.loadConfig(JSON.stringify(cardStatementConfig()));
+    await converter.parseCSV(new File([response.data.data.csv], file.name, { type: 'text/csv' }));
+    successMessage.value = t('views.converter.cardStatementLoaded');
+    showSuccess.value = true;
+  } catch (e) {
+    converter.parsedCSV.value = null;
+    converter.error.value = e instanceof Error ? e.message : t('views.converter.failedToImport');
+  }
+  return true;
 }
 
 // A user script on the website of a bank passed its file on
