@@ -112,21 +112,48 @@ Some shops do not tell Klarna what was bought. These purchases only add the shop
 
 #### Savings accounts
 
-The user script can also export the savings accounts at Klarna, together with the Klarna current account that withdrawals go through. These are new transactions, so the file is a CSV for the Firefly III Data Importer or the [CSV Importer](#csv-importer), not for the Klarna Extender.
+The user script can also export the savings accounts at Klarna, together with the Klarna current account that withdrawals go through. These are new transactions, so the file is a CSV for the [CSV Importer](#csv-importer), not for the Klarna Extender.
 
 1. Open **Karten & Konten** on the Klarna website and confirm your identity there.
-2. At the bottom left, choose a year or **All years**.
+2. At the bottom left, choose a year or **All years**. With the date next to it, earlier transactions are left out, for example those you have imported already.
 3. If you import the statements of another bank account as well, enter its IBAN. Transfers with it are left out, because they would appear twice.
-4. Click **Export savings (CSV)**.
+4. Click **Send savings to toolbox**. It opens the CSV Importer with the transactions, see [Bank websites](#bank-websites).
 
-The amount is negative for outgoing payments. Transfers between the Klarna accounts are listed once, on the side that pays. If the accounts exist in Firefly III with their IBANs, transfers can be recognized by the columns `account_iban` and `opposing_iban`. The column `external_id` identifies a transaction, so that it is not imported again.
+Transfers between the Klarna accounts are listed once. Create the accounts in Firefly III with their IBANs first, because they are recognized by them. The columns from `signed_amount` on are meant for the Firefly III Data Importer: there, the amount is negative for outgoing payments.
 
 > [!NOTE]
-> The user script only reads, and sends nothing anywhere except to Klarna. The exported files contain personal data, so keep them private. The script uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
+> The user script only reads, and sends nothing anywhere except to Klarna and, when you ask for it, to the toolbox. The exported files contain personal data, so keep them private. The script uses undocumented requests of the Klarna website, so a change there can break it. Not affiliated with Klarna.
 
 ### CSV Importer
 
 Generic CSV import tool with visual column mapping, data transformation rules, and preview. Configurations can be saved for reuse.
+
+#### Bank websites
+
+For some banks, a user script for Tampermonkey exports transactions from the website, where you are logged in yourself:
+
+- **ING Germany**: mortgages
+- **Klarna**: savings accounts, see [above](#savings-accounts)
+
+Both can be installed from the CSV Importer page. For Tampermonkey itself, see [Set up the export](#set-up-the-export-once-per-browser).
+
+**Send to toolbox** opens the importer in a new tab with the transactions loaded and all columns assigned. Check them there and start the import yourself. The file is passed on within the browser, so no password or token is needed. This works at the address the script was installed from, which has to be listed in `CORS_ORIGINS`.
+
+**Save (CSV)** downloads the file instead. To import it, load the configuration [`user-script-csv-config.json`](public/user-script-csv-config.json) in the importer; the toolbox serves it at `/user-script-csv-config.json`.
+
+Create the accounts in Firefly III with their IBANs first, because they are recognized by them.
+
+#### ING mortgages
+
+1. Log in at <https://banking.ing.de> and open **Meine Konten**.
+2. At the bottom left, choose the first day to export. Without one, you get everything ING shows, which is about a year.
+3. Keep **Without direct debits** ticked if you import the bank account that pays the instalments. Otherwise they would appear twice. For the balance of the loan to be right, these payments need the loan as their destination account in Firefly III, for example by means of a rule.
+4. Click **Send loans to toolbox**.
+
+The export contains interest, special repayments and other payments of all mortgages.
+
+> [!NOTE]
+> The user script only reads the pages of the website, so a change there can break it. Not affiliated with ING.
 
 ### FinTS Importer
 

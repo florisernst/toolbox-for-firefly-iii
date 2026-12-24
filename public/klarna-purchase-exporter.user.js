@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Klarna Purchase Exporter
 // @namespace    klarna-purchase-exporter
-// @version      1.2.0
+// @version      1.3.0
 // @description  Saves your own Klarna purchases (JSON) and savings accounts (CSV). Not affiliated with Klarna.
 // @match        https://app.klarna.com/*
 // @run-at       document-start
@@ -9,12 +9,15 @@
 // @sandbox      raw
 // @grant        unsafeWindow
 // @grant        GM_registerMenuCommand
+// @grant        GM_openInTab
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_deleteValue
 // ==/UserScript==
 
 // Raise @version with every change, otherwise installed scripts are not updated.
-/* global module, unsafeWindow, GM_registerMenuCommand, GM_getValue, GM_setValue */
+/* global module, unsafeWindow, GM_registerMenuCommand, GM_openInTab */
+/* global GM_getValue, GM_setValue, GM_deleteValue */
 
 /**
  * Repeats the read requests that the Klarna website itself makes, with the headers of the
@@ -22,6 +25,9 @@
  */
 (function () {
   'use strict';
+
+  // The toolbox writes its address here when it serves the script
+  const TOOLBOX_URL = '';
 
   // ---------------------------------------------------------------------------------------------
   // Turning the answers of the website into purchases (no access to page or network)
@@ -187,9 +193,10 @@
    * but becomes a single row, on the side that pays.
    *
    * @param accounts {id, isMain, name, iban, nodes} with the transactions as nodes
+   * @param from First day to include, as YYYY-MM-DD
    * @param excludedIbans Accounts whose own statements already contain the transfers
    */
-  function buildSavingsRows(accounts, { year, excludedIbans = [], toLocalDate }) {
+  function buildSavingsRows(accounts, { year, from, excludedIbans = [], toLocalDate }) {
     const byId = new Map(accounts.map((account) => [account.id, account]));
     const nameOf = (account) => (account.isMain ? MAIN_ACCOUNT_NAME : account.name);
     const excluded = new Set(excludedIbans.map(normalizeIban));
@@ -215,30 +222,47 @@
         })
       )
       .filter((row) => !year || row.date.startsWith(`${year}-`))
+      .filter((row) => !from || row.date >= from)
       .filter((row) => (row.isInternal ? row.amount < 0 : !excluded.has(row.otherIban)))
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  const CSV_COLUMNS = {
-    date: 'date',
-    amount: 'amount',
-    currency: 'currency',
-    description: 'description',
-    account: 'account_name',
-    accountIban: 'account_iban',
-    otherName: 'opposing_name',
-    otherIban: 'opposing_iban',
-    id: 'external_id',
-  };
+  /**
+   * The first columns are named like the fields of the CSV Importer of the toolbox. The last ones
+   * describe the same from the view of the Klarna account, for the Firefly III Data Importer.
+   */
+  function toCsvRecord(row) {
+    const own = { name: row.account, iban: row.accountIban };
+    const other = { name: row.otherName, iban: row.otherIban };
+    const isOutgoing = row.amount < 0;
+    const [source, destination] = isOutgoing ? [own, other] : [other, own];
+    return {
+      type: row.isInternal ? 'transfer' : isOutgoing ? 'withdrawal' : 'deposit',
+      date: row.date,
+      amount: Math.abs(row.amount).toFixed(2),
+      currency_code: row.currency,
+      description: row.description,
+      source_name: source.name,
+      source_iban: source.iban,
+      destination_name: destination.name,
+      destination_iban: destination.iban,
+      external_id: row.id,
+      notes: '',
+      signed_amount: row.amount.toFixed(2),
+      account_name: own.name,
+      account_iban: own.iban,
+      opposing_name: other.name,
+      opposing_iban: other.iban,
+    };
+  }
 
+  /** Without line breaks in the values, because not every importer can read them */
   function toCsv(rows) {
-    const quote = (value) => `"${String(value).replace(/"/g, '""')}"`;
-    const lines = rows.map((row) =>
-      Object.keys(CSV_COLUMNS).map((key) =>
-        quote(key === 'amount' ? row.amount.toFixed(2) : row[key])
-      )
-    );
-    return [Object.values(CSV_COLUMNS), ...lines].map((line) => `${line.join(',')}\n`).join('');
+    const quote = (value) => `"${String(value).replace(/\s+/g, ' ').trim().replace(/"/g, '""')}"`;
+    const records = rows.map(toCsvRecord);
+    return [Object.keys(records[0]), ...records.map((record) => Object.values(record).map(quote))]
+      .map((line) => `${line.join(',')}\n`)
+      .join('');
   }
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -250,6 +274,39 @@
       buildSavingsRows,
       toCsv,
     };
+    return;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Handing the CSV over to the toolbox: this script also runs there, and passes the file on when
+  // the CSV Importer is ready for it. Until then, it is kept in the storage of the script.
+  // ---------------------------------------------------------------------------------------------
+
+  const HANDOVER_LIFETIME_MS = 60 * 60 * 1000;
+
+  function sendToToolbox(name, csv) {
+    GM_setValue('handover', { name, csv, time: Date.now() });
+    GM_openInTab(`${TOOLBOX_URL}/converter`, { active: true });
+  }
+
+  function passOnToImporter() {
+    const handover = GM_getValue('handover', null);
+    if (!handover) return;
+    if (Date.now() - handover.time > HANDOVER_LIFETIME_MS) {
+      GM_deleteValue('handover');
+      return;
+    }
+    unsafeWindow.addEventListener('message', ({ origin, data }) => {
+      if (origin !== TOOLBOX_URL || data?.type !== 'csv-importer-ready') return;
+      const { name, csv } = GM_getValue('handover', null) ?? {};
+      if (!csv) return;
+      GM_deleteValue('handover');
+      unsafeWindow.postMessage({ type: 'csv-import', name, csv }, TOOLBOX_URL);
+    });
+  }
+
+  if (TOOLBOX_URL && location.origin === TOOLBOX_URL) {
+    passOnToImporter();
     return;
   }
 
@@ -406,13 +463,8 @@
     return { id, isMain: account.__typename === 'CurrentAccount', ...account, nodes };
   }
 
-  async function exportSavings(year, status) {
-    status.show('Klarna export: reading the savings accounts …');
-    const { pools = [] } = await load('consumer_banking_smart_savings_bff/v1/pools-overview').catch(
-      () => {
-        throw new Error('Please confirm your identity under “Karten & Konten” and try again.');
-      }
-    );
+  async function loadSavingsAccounts() {
+    const { pools = [] } = await load('consumer_banking_smart_savings_bff/v1/pools-overview');
     const accounts = [];
     for (const { accountId } of pools) accounts.push(await loadAccount(accountId));
 
@@ -421,12 +473,33 @@
       .flatMap((account) => account.nodes)
       .find((node) => node.otherParty?.__typename === 'CurrentAccount');
     if (main) accounts.push(await loadAccount(main.otherParty.id));
+    return accounts;
+  }
+
+  async function readSavings(year, status) {
+    status.show('Klarna export: reading the savings accounts …');
+    const accounts = await loadSavingsAccounts().catch((error) => {
+      if (!/HTTP 40[13]/.test(error.message)) throw error;
+      throw new Error('Please confirm your identity under “Karten & Konten” and try again.');
+    });
 
     const excludedIbans = ibanInput.value.split(/[,;]/).filter((iban) => iban.trim());
-    const rows = buildSavingsRows(accounts, { year, excludedIbans, toLocalDate });
-    if (rows.length === 0) throw new Error(`No transactions found${year ? ` in ${year}` : ''}.`);
+    const from = fromInput.value;
+    const rows = buildSavingsRows(accounts, { year, from, excludedIbans, toLocalDate });
+    if (rows.length === 0) throw new Error('No transactions found in this period.');
+    return { rows, summary: `${rows.length} transactions of ${accounts.length} accounts` };
+  }
+
+  async function exportSavings(year, status) {
+    const { rows, summary } = await readSavings(year, status);
     download('klarna-savings', 'csv', 'text/csv', toCsv(rows), year);
-    return `${rows.length} transactions of ${accounts.length} accounts saved.`;
+    return `${summary} saved.`;
+  }
+
+  async function sendSavings(year, status) {
+    const { rows, summary } = await readSavings(year, status);
+    sendToToolbox('klarna-savings.csv', toCsv(rows));
+    return `${summary} handed over to the toolbox.`;
   }
 
   async function exportPurchases(year, status) {
@@ -513,7 +586,16 @@
   }
 
   const purchasesButton = createButton('Export purchases (JSON)', exportPurchases);
-  const savingsButton = createButton('Export savings (CSV)', exportSavings);
+  const savingsButtons = [
+    ...(TOOLBOX_URL ? [createButton('Send savings to toolbox', sendSavings)] : []),
+    createButton('Export savings (CSV)', exportSavings),
+  ];
+
+  const fromInput = document.createElement('input');
+  fromInput.type = 'date';
+  fromInput.style.cssText = controlStyle;
+  fromInput.title = 'Leave out transactions before this day';
+  fromInput.setAttribute('aria-label', fromInput.title);
 
   const ibanInput = document.createElement('input');
   ibanInput.style.cssText = `${controlStyle};width:260px;cursor:text`;
@@ -535,7 +617,7 @@
   async function start(exporter) {
     if (running) return;
     running = true;
-    const controls = [yearSelect, ibanInput, purchasesButton, savingsButton];
+    const controls = [yearSelect, fromInput, ibanInput, purchasesButton, ...savingsButtons];
     for (const control of controls) control.disabled = true;
     await run(yearSelect.value, exporter);
     for (const control of controls) control.disabled = false;
@@ -552,11 +634,14 @@
     if (!page) return;
     panel.replaceChildren(
       yearSelect,
-      ...(page === 'manage-payments' ? [purchasesButton] : [ibanInput, savingsButton])
+      ...(page === 'manage-payments'
+        ? [purchasesButton]
+        : [fromInput, ibanInput, ...savingsButtons])
     );
     document.body?.append(panel);
   }, 1000);
 
   GM_registerMenuCommand('Export purchases (JSON)', () => start(exportPurchases));
+  if (TOOLBOX_URL) GM_registerMenuCommand('Send savings to toolbox', () => start(sendSavings));
   GM_registerMenuCommand('Export savings (CSV)', () => start(exportSavings));
 })();

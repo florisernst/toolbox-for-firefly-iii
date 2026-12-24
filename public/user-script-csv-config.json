@@ -1,0 +1,154 @@
+{
+  "name": "Bank export of the user scripts",
+  "description": "For the CSV files of the Klarna and ING user scripts",
+  "version": "1.0",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "csvOptions": {
+    "delimiter": ",",
+    "quoteChar": "\"",
+    "hasHeader": true,
+    "skipRows": 0,
+    "encoding": "UTF-8"
+  },
+  "exportOptions": {
+    "delimiter": ",",
+    "quoteChar": "\"",
+    "quoteMode": "needed",
+    "lineEnding": "lf"
+  },
+  "swimlanes": [
+    {
+      "id": "type",
+      "targetColumn": "type",
+      "blocks": [
+        {
+          "id": "type-column",
+          "type": "column",
+          "sourceColumn": "type"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "date",
+      "targetColumn": "date",
+      "blocks": [
+        {
+          "id": "date-column",
+          "type": "column",
+          "sourceColumn": "date"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "amount",
+      "targetColumn": "amount",
+      "blocks": [
+        {
+          "id": "amount-column",
+          "type": "column",
+          "sourceColumn": "amount"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "currency_code",
+      "targetColumn": "currency_code",
+      "blocks": [
+        {
+          "id": "currency_code-column",
+          "type": "column",
+          "sourceColumn": "currency_code"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "description",
+      "targetColumn": "description",
+      "blocks": [
+        {
+          "id": "description-column",
+          "type": "column",
+          "sourceColumn": "description"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "source_name",
+      "targetColumn": "source_name",
+      "blocks": [
+        {
+          "id": "source_name-column",
+          "type": "column",
+          "sourceColumn": "source_name"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "source_iban",
+      "targetColumn": "source_iban",
+      "blocks": [
+        {
+          "id": "source_iban-column",
+          "type": "column",
+          "sourceColumn": "source_iban"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "destination_name",
+      "targetColumn": "destination_name",
+      "blocks": [
+        {
+          "id": "destination_name-column",
+          "type": "column",
+          "sourceColumn": "destination_name"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "destination_iban",
+      "targetColumn": "destination_iban",
+      "blocks": [
+        {
+          "id": "destination_iban-column",
+          "type": "column",
+          "sourceColumn": "destination_iban"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "external_id",
+      "targetColumn": "external_id",
+      "blocks": [
+        {
+          "id": "external_id-column",
+          "type": "column",
+          "sourceColumn": "external_id"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "notes",
+      "targetColumn": "notes",
+      "blocks": [
+        {
+          "id": "notes-column",
+          "type": "column",
+          "sourceColumn": "notes"
+        }
+      ],
+      "enabled": true
+    }
+  ]
+}

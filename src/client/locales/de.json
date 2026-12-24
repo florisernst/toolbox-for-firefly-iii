@@ -573,6 +573,11 @@
       }
     },
     "converter": {
+      "userScripts": {
+        "description": "Mit Userscripts für Tampermonkey lassen sich Kredite bei der ING und Sparkonten bei Klarna exportieren und direkt an diese Seite übergeben.",
+        "install": "Für {bank} installieren",
+        "received": "{name} übernommen, Spalten zugeordnet"
+      },
       "uploadTitle": "Bank-Export-CSV",
       "csvOptions": "CSV-Optionen",
       "columnsDetected": "{count} Spalten erkannt:",
