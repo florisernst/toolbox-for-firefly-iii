@@ -193,7 +193,7 @@ describe('Klarna Purchase Exporter user script', () => {
             '2025-12-01',
             10000,
             { id: IBAN, name: 'Me' },
-            { referenceMessage: 'Rate "1"' }
+            { referenceMessage: 'Rate\n"1"' }
           ),
         ],
       },
@@ -217,19 +217,27 @@ describe('Klarna Purchase Exporter user script', () => {
 
     it('filters by year and leaves out accounts that are imported themselves', () => {
       expect(ids({ year: '2025' })).toEqual(['1']);
+      expect(ids({ from: '2026-01-02' })).toEqual(['4']);
       expect(ids({ excludedIbans: [IBAN.toLowerCase()] })).toEqual(['3', '2', '4']);
     });
 
     it('writes CSV', () => {
       const lines = toCsv(buildSavingsRows(accounts, { toLocalDate })).split('\n');
+      expect(lines).toHaveLength(6);
       expect(lines[0]).toBe(
-        'date,amount,currency,description,account_name,account_iban,opposing_name,opposing_iban,external_id'
+        'type,date,amount,currency_code,description,source_name,source_iban,destination_name,' +
+          'destination_iban,external_id,notes,signed_amount,account_name,account_iban,opposing_name,' +
+          'opposing_iban'
       );
       expect(lines[1]).toBe(
-        '"2025-12-01","100.00","EUR","Rate ""1""","Holiday","DE01","Me","DE00100000000000000001","1"'
+        '"deposit","2025-12-01","100.00","EUR","Rate ""1""","Me","DE00100000000000000001",' +
+          '"Holiday","DE01","1","","100.00","Holiday","DE01","Me","DE00100000000000000001"'
       );
-      expect(lines[2]).toContain('"-0.27","EUR","Solidaritätszuschlag"');
-      expect(lines[3]).toContain('"5.12","EUR","Zinsen"');
+      expect(lines[2]).toContain('"withdrawal","2026-01-01","0.27","EUR","Solidaritätszuschlag"');
+      expect(lines[2]).toContain('"Holiday","DE01","Klarna","","3","","-0.27"');
+      expect(lines[3]).toContain('"deposit","2026-01-01","5.12","EUR","Zinsen"');
+      expect(lines[4]).toContain('"transfer","2026-01-05","50.00"');
+      expect(lines[4]).toContain('"Holiday","DE01","Klarna Girokonto","DE02","4"');
     });
   });
 });

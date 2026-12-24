@@ -1,17 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { addUpdateUrl } from './userScript.js';
+import { addToolboxUrl, USER_SCRIPTS } from './userScript.js';
 
-describe('addUpdateUrl', () => {
-  it('adds the address to the header of the script and changes nothing else', () => {
-    const script = readFileSync('public/klarna-purchase-exporter.user.js', 'utf8');
-    const url = 'https://toolbox.example.com/klarna-purchase-exporter.user.js';
-    const added = `// @updateURL    ${url}\n// @downloadURL  ${url}\n`;
+describe('addToolboxUrl', () => {
+  it.each(USER_SCRIPTS)('adds the address to %s and changes nothing else', (path) => {
+    const script = readFileSync(`public${path}`, 'utf8');
+    const origin = 'https://toolbox.example.com';
+    const header =
+      `// @updateURL    ${origin}${path}\n// @downloadURL  ${origin}${path}\n` +
+      `// @match        ${origin}/*\n`;
 
-    const result = addUpdateUrl(script, url);
+    const result = addToolboxUrl(script, origin, path);
 
-    expect(result.indexOf(added)).toBeGreaterThan(0);
-    expect(result.indexOf(added)).toBeLessThan(result.indexOf('// ==/UserScript=='));
-    expect(result.replace(added, '')).toBe(script);
+    expect(result.indexOf(header)).toBeGreaterThan(0);
+    expect(result.indexOf(header)).toBeLessThan(result.indexOf('// ==/UserScript=='));
+    expect(result).toContain(`const TOOLBOX_URL = "${origin}";`);
+    expect(
+      result.replace(header, '').replace(`TOOLBOX_URL = "${origin}"`, "TOOLBOX_URL = ''")
+    ).toBe(script);
   });
 });

@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { config, validateConfig } from './config/index.js';
 import { loggers } from './utils/logger.js';
-import { addUpdateUrl } from './utils/userScript.js';
+import { addToolboxUrl, USER_SCRIPTS } from './utils/userScript.js';
 import {
   errorHandler,
   createSessionMiddleware,
@@ -81,20 +81,15 @@ app.use('/api', routes);
 if (config.nodeEnv === 'production') {
   const clientPath = path.resolve(__dirname, '../client');
 
-  // The user script updates itself from the address it was installed from. Only configured
-  // addresses are written into it, because the Host header can be forged.
-  const userScriptPath = '/klarna-purchase-exporter.user.js';
-  app.get(userScriptPath, async (req, res) => {
-    const script = await readFile(path.join(clientPath, userScriptPath), 'utf8');
+  // The user scripts update themselves from the address they were installed from. Only configured
+  // addresses are written into them, because the Host header can be forged.
+  app.get(USER_SCRIPTS, async (req, res) => {
+    const script = await readFile(path.join(clientPath, req.path), 'utf8');
     const origin = `${req.protocol}://${req.get('host')}`;
     res
       .type('text/javascript')
       .set('Cache-Control', 'no-cache')
-      .send(
-        config.corsOrigins.includes(origin)
-          ? addUpdateUrl(script, `${origin}${userScriptPath}`)
-          : script
-      );
+      .send(config.corsOrigins.includes(origin) ? addToolboxUrl(script, origin, req.path) : script);
   });
 
   app.use(express.static(clientPath));

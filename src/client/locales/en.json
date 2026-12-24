@@ -573,6 +573,11 @@
       }
     },
     "converter": {
+      "userScripts": {
+        "description": "User scripts for Tampermonkey can export loans at ING and savings accounts at Klarna, and pass them on to this page.",
+        "install": "Install for {bank}",
+        "received": "{name} received, columns assigned"
+      },
       "uploadTitle": "Bank Export CSV",
       "csvOptions": "CSV Options",
       "columnsDetected": "{count} columns detected:",

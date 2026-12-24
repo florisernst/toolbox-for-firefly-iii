@@ -103,6 +103,23 @@
                       />
                     </v-col>
                   </v-row>
+
+                  <v-alert type="info" variant="tonal" density="compact" class="flex-grow-0">
+                    {{ t('views.converter.userScripts.description') }}
+                    <div class="d-flex flex-wrap ga-2 mt-2">
+                      <v-btn
+                        v-for="script in USER_SCRIPTS"
+                        :key="script.href"
+                        :href="script.href"
+                        target="_blank"
+                        size="small"
+                        variant="tonal"
+                        prepend-icon="mdi-download"
+                      >
+                        {{ t('views.converter.userScripts.install', { bank: script.bank }) }}
+                      </v-btn>
+                    </div>
+                  </v-alert>
                   <div v-if="converter.parsedCSV.value" class="mt-3">
                     <div class="text-caption text-medium-emphasis">
                       <strong>{{ converter.parsedCSV.value.headers.length }}</strong>
@@ -836,10 +853,17 @@ import {
 } from '../components/common';
 import { SwimlaneCard } from '../components/converter';
 import { useConverter } from '../composables/useConverter';
+import { useUserScriptImport } from '../composables/useUserScriptImport';
 import { saveBlobWithDialog } from '../utils';
 import { FIREFLY_COLUMNS } from '@shared/types/converter';
 
 const { t } = useI18n();
+
+// User scripts that export transactions from the website of a bank
+const USER_SCRIPTS = [
+  { bank: 'ING', href: '/ing-loan-exporter.user.js' },
+  { bank: 'Klarna', href: '/klarna-purchase-exporter.user.js' },
+];
 
 // Wizard state
 const currentStep = ref(1);
@@ -1057,6 +1081,16 @@ async function onFileUpload(file: File | File[] | null) {
   const f = Array.isArray(file) ? file[0] : file;
   await converter.parseCSV(f);
 }
+
+// A user script on the website of a bank passed its file on
+useUserScriptImport(async (file, config) => {
+  onReset();
+  converter.loadConfig(config);
+  uploadFile.value = [file];
+  await onFileUpload(file);
+  successMessage.value = t('views.converter.userScripts.received', { name: file.name });
+  showSuccess.value = true;
+});
 
 // Re-parse CSV with new options
 async function reParseCSV() {
