@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   getAmazonExtenderStore,
-  getPayPalExtenderStore,
+  getPurchaseExtenderStore,
   getFinTSClientStore,
   getFinTSDialogStateStore,
   trackTransactionCacheSession,
@@ -68,14 +68,14 @@ describe('sessionStore', () => {
     });
   });
 
-  describe('getPayPalExtenderStore', () => {
+  describe('getPurchaseExtenderStore', () => {
     it('should return a session store', () => {
-      const store = getPayPalExtenderStore<{ transactions: any[] }>();
+      const store = getPurchaseExtenderStore<{ transactions: any[] }>();
       expect(store).toBeDefined();
     });
 
     it('should store and retrieve values', () => {
-      const store = getPayPalExtenderStore<{ data: number }>();
+      const store = getPurchaseExtenderStore<{ data: number }>();
       store.set('session-1', { data: 42 });
       expect(store.get('session-1')).toEqual({ data: 42 });
     });
@@ -224,7 +224,7 @@ describe('sessionStore', () => {
   describe('clearSessionData', () => {
     it('should clear data from all stores for a session', async () => {
       const amazonStore = getAmazonExtenderStore();
-      const paypalStore = getPayPalExtenderStore();
+      const paypalStore = getPurchaseExtenderStore();
 
       amazonStore.set('session-1', { amazon: 'data' });
       paypalStore.set('session-1', { paypal: 'data' });
@@ -291,7 +291,7 @@ describe('sessionStore', () => {
       const stats = getStoreStats();
 
       expect(stats).toHaveProperty('amazonExtenders');
-      expect(stats).toHaveProperty('paypalExtenders');
+      expect(stats).toHaveProperty('purchaseExtenders');
       expect(stats).toHaveProperty('fintsClients');
       expect(stats).toHaveProperty('fintsDialogStates');
       expect(stats).toHaveProperty('transactionCacheSessions');

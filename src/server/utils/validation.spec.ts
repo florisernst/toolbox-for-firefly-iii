@@ -6,9 +6,8 @@ import {
   converterImportSchema,
   amazonMatchSchema,
   amazonApplySchema,
-  paypalUploadCsvSchema,
-  paypalMatchSchema,
-  paypalApplySchema,
+  purchaseMatchSchema,
+  purchaseApplySchema,
   fintsConnectSchema,
   fintsFetchSchema,
   fintsSubmitTanSchema,
@@ -272,25 +271,9 @@ describe('validation schemas', () => {
     });
   });
 
-  describe('paypalUploadCsvSchema', () => {
-    it('should accept valid CSV content', () => {
-      const result = paypalUploadCsvSchema.safeParse({
-        csvContent: 'header1,header2\nvalue1,value2',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('should reject empty CSV content', () => {
-      const result = paypalUploadCsvSchema.safeParse({
-        csvContent: '',
-      });
-      expect(result.success).toBe(false);
-    });
-  });
-
-  describe('paypalMatchSchema', () => {
+  describe('purchaseMatchSchema', () => {
     it('should accept valid match params', () => {
-      const result = paypalMatchSchema.safeParse({
+      const result = purchaseMatchSchema.safeParse({
         startDate: '2024-01-01',
         endDate: '2024-01-31',
         excludeProcessed: false,
@@ -299,14 +282,15 @@ describe('validation schemas', () => {
     });
   });
 
-  describe('paypalApplySchema', () => {
+  describe('purchaseApplySchema', () => {
     it('should accept valid apply request', () => {
-      const result = paypalApplySchema.safeParse({
+      const result = purchaseApplySchema.safeParse({
         matches: [
           {
             transactionId: '123',
             journalId: '456',
             newDescription: 'PayPal: Shop purchase',
+            providers: ['PayPal'],
           },
         ],
       });

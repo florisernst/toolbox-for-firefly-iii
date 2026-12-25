@@ -163,7 +163,9 @@
         <v-card-text>
           <div class="d-flex flex-column ga-3">
             <div class="d-flex align-center justify-space-between">
-              <span class="text-body-2 text-medium-emphasis">{{ t('settings.provider') }}</span>
+              <span class="text-body-2 text-medium-emphasis">{{
+                t('common.labels.provider')
+              }}</span>
               <span class="text-body-2 font-weight-medium">
                 {{ getAIProviderLabel(appStore.status?.aiProvider) }}
               </span>

@@ -129,7 +129,9 @@
       "previewRowNumber": "Preview row {row}",
       "enterTan": "Enter TAN",
       "search": "Search",
-      "manualMatch": "Manual Match"
+      "manualMatch": "Manual Match",
+      "items": "Items",
+      "provider": "Provider"
     },
     "messages": {
       "fetching": "Fetching...",
@@ -146,7 +148,6 @@
       "connectingToAI": "Connecting to AI...",
       "readyToMatch": "Ready to match",
       "matchingTransaction": "Matching transaction {current} of {total}...",
-      "clickToMatchPaypal": "Click 'Match Transactions' to find matches between your PayPal activity and Firefly transactions",
       "noDataToPreview": "No data to preview",
       "noPreviewAvailable": "No preview available",
       "importComplete": "Import Complete",
@@ -155,7 +156,8 @@
       "pleaseConfirmInBankingApp": "Please confirm in your banking app",
       "processing": "Processing...",
       "noSearchResults": "No matching items found",
-      "tryDifferentSearch": "Try a different search term."
+      "tryDifferentSearch": "Try a different search term.",
+      "clickToMatchPurchases": "Click 'Match Transactions' to find the transactions that belong to your purchases"
     },
     "manualMatching": {
       "fireflyTransactionsTitle": "Unmatched Firefly Transactions",
@@ -242,7 +244,6 @@
     "apiUrl": "API URL",
     "apiToken": "API Token",
     "aiIntegration": "AI Integration",
-    "provider": "Provider",
     "model": "Model",
     "default": "Default",
     "appearance": "Appearance",
@@ -291,7 +292,7 @@
     "categories": "AI Category Suggestions",
     "tags": "AI Tag Suggestions",
     "amazon": "Amazon Order Extender",
-    "paypal": "PayPal Extender",
+    "purchases": "Purchase Extender",
     "converter": "CSV Importer",
     "fints": "FinTS Importer",
     "settings": "Settings",
@@ -320,7 +321,7 @@
         "aiCategories": "Get smart category suggestions for uncategorized transactions using AI.",
         "aiTags": "Receive intelligent tag recommendations based on transaction content.",
         "amazonExtender": "Match Amazon transactions with order details for better descriptions.",
-        "paypalExtender": "Match PayPal transactions with activity report details for better descriptions.",
+        "purchaseExtender": "Add shop and items to payments made with PayPal and other providers.",
         "csvImporter": "Convert and import bank CSV exports into Firefly III with column mapping and transformations.",
         "fintsImporter": "Connect directly to your German bank via FinTS/HBCI to import transactions."
       },
@@ -529,7 +530,6 @@
       "uploadFileToPreview": "Upload your Amazon order export JSON file to see a preview",
       "ordersCount": "{count} orders",
       "orderID": "Order ID",
-      "items": "Items",
       "showingFirst10": "Showing first 10 of {total} orders",
       "loadingText": "Fetching Amazon transactions...",
       "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: Amazon Extender' will be excluded",
@@ -553,55 +553,6 @@
         "orderIdMatch": "Order ID Match",
         "itemTitleMatch": "Item Title Match"
       }
-    },
-    "paypal": {
-      "steps": {
-        "uploadActivity": {
-          "title": "Upload Activity",
-          "subtitle": "Load PayPal activity data"
-        },
-        "manualMatch": {
-          "title": "Manual PayPal Match",
-          "subtitle": "Link one or more PayPal records to a transaction"
-        }
-      },
-      "uploadTitle": "Upload PayPal Activity Report",
-      "acceptLabel": "CSV files only",
-      "uploadFileToPreview": "Upload your PayPal activity report CSV file to see a preview",
-      "gross": "Gross",
-      "fee": "Fee",
-      "loadingText": "Fetching PayPal transactions...",
-      "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: PayPal Extender' will be excluded",
-      "transactionCode": "Transaction Code",
-      "matchedPaypal": "Matched PayPal",
-      "paypalDetails": "PayPal Details",
-      "newDescription": "New Description",
-      "newNotes": "New Notes",
-      "confidenceBreakdown": {
-        "paymentMatch": "Card or Bank Payment Match:",
-        "transactionCode": "Transaction Code:",
-        "bankReference": "Bank Reference:",
-        "amountMatch": "Amount Match:",
-        "exactAmountBonus": "Exact Amount Bonus:",
-        "dateProximity": "Date Proximity:",
-        "nameMatch": "Name Match:",
-        "total": "Total:"
-      },
-      "messages": {
-        "transactionsLoaded": "Loaded {count} PayPal transactions",
-        "failedToUpload": "Failed to upload transactions",
-        "matchesFound": "Found {matches} matches out of {total} transactions",
-        "descriptionsUpdated": "Updated {successful} descriptions",
-        "descriptionsUpdatedWithFailed": "Updated {successful} descriptions, {failed} failed",
-        "manualMatchCreated": "Manual PayPal match created",
-        "manualMatchRemoved": "Manual PayPal match removed"
-      },
-      "buttons": {
-        "configureDateRange": "Configure Date Range"
-      },
-      "unmatchedSourceTitle": "Unmatched PayPal Records",
-      "unmatchedSourceEmptyTitle": "No unmatched PayPal records left",
-      "unmatchedSourceEmptySubtitle": "All uploaded PayPal records are already matched or have been applied."
     },
     "converter": {
       "uploadTitle": "Bank Export CSV",
@@ -642,7 +593,8 @@
       "successfullyImported": "Successfully imported {count} transaction(s)!",
       "failedToImport": "Failed to import transactions",
       "commaSeparator": ", ",
-      "defaultImportTag": "Toolbox for FFIII: Import on {date} {'@'} {time}"
+      "defaultImportTag": "Toolbox for FFIII: Import on {date} {'@'} {time}",
+      "acceptLabel": "CSV files only"
     },
     "fints": {
       "steps": {
@@ -748,6 +700,53 @@
         "fireflyOAuthNotConfigured": "Firefly III OAuth is not configured.",
         "accessDenied": "Access was denied by the authentication provider.",
         "authenticationError": "Authentication error: {code}"
+      }
+    },
+    "purchases": {
+      "steps": {
+        "uploadFiles": {
+          "title": "Upload Purchases",
+          "subtitle": "Load PayPal reports or purchase files"
+        },
+        "manualMatch": {
+          "subtitle": "Link one or more purchases to a transaction"
+        }
+      },
+      "acceptLabel": "PayPal activity report (.csv) or purchase files (.json), several at once",
+      "uploadFileToPreview": "Upload a PayPal activity report or a purchase file to see a preview",
+      "skippedFiles": "Some files could not be read:",
+      "preview": "Purchases",
+      "count": "{count} purchases",
+      "noneLoaded": "No Purchases Loaded",
+      "shop": "Shop",
+      "returns": "Returns",
+      "returned": "returned",
+      "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: … Extender' for the loaded providers will be excluded",
+      "matched": "Matched Purchase",
+      "details": "Purchase Details",
+      "relatedPayments": "Other payments with the same reference",
+      "newDescription": "New Description",
+      "newNotes": "New Notes",
+      "confidenceBreakdown": {
+        "reference": "Payment Reference:",
+        "amountMatch": "Amount Match:",
+        "dateProximity": "Date Proximity:",
+        "nameMatch": "Name Match:"
+      },
+      "messages": {
+        "purchasesLoaded": "{count} purchases loaded",
+        "failedToUpload": "Failed to upload purchases",
+        "matchesFound": "Found {matches} matches out of {total} transactions",
+        "descriptionsUpdated": "Updated {successful} descriptions",
+        "descriptionsUpdatedWithFailed": "Updated {successful} descriptions, {failed} failed",
+        "manualMatchCreated": "Manual match created",
+        "manualMatchRemoved": "Manual match removed"
+      },
+      "unmatchedSourceTitle": "Unmatched Purchases",
+      "unmatchedSourceEmptyTitle": "No unmatched purchases left",
+      "unmatchedSourceEmptySubtitle": "All uploaded purchases are already matched or have been applied.",
+      "buttons": {
+        "configureDateRange": "Configure Date Range"
       }
     }
   },

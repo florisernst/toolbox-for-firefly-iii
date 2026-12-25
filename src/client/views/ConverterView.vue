@@ -24,7 +24,7 @@
                 :title="t('views.converter.uploadTitle')"
                 accept=".csv,text/csv"
                 file-icon="mdi-file-delimited"
-                :accept-label="t('views.paypal.acceptLabel')"
+                :accept-label="t('views.converter.acceptLabel')"
                 :loading="converter.processing.value"
                 class="flex-grow-1"
                 @upload="onFileUpload"
@@ -1069,7 +1069,7 @@ async function onFileUpload(file: File | File[] | null) {
 }
 
 // A user script on the website of a bank passed its file on
-useUserScriptImport(async (file) => {
+useUserScriptImport('csv', async (file) => {
   onReset();
   uploadFile.value = [file];
   await onFileUpload(file);

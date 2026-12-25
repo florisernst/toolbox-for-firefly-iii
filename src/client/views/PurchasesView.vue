@@ -13,43 +13,61 @@
       @next="onStepNext"
       @reset="onReset"
     >
-      <!-- Step 1: Upload Transactions -->
+      <!-- Step 1: Upload Purchases -->
       <template #content-1>
         <div class="step-1-content">
           <!-- Row 1: File Upload -->
           <FileUploadCard
             v-model:file="uploadFile"
-            :title="t('views.paypal.uploadTitle')"
-            accept=".csv,text/csv"
-            file-icon="mdi-file-delimited"
-            :accept-label="t('views.paypal.acceptLabel')"
+            :title="t('views.purchases.steps.uploadFiles.title')"
+            accept=".csv,.json"
+            multiple
+            file-icon="mdi-file-multiple"
+            :accept-label="t('views.purchases.acceptLabel')"
             :loading="uploading"
-            @upload="uploadTransactions"
+            @upload="uploadFiles"
           />
 
-          <!-- Row 2: Transactions Preview Table -->
+          <UserScriptList class="flex-0-0" />
+
+          <v-alert
+            v-if="skippedFiles.length > 0"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="flex-0-0"
+          >
+            {{ t('views.purchases.skippedFiles') }}
+            <ul class="pl-4">
+              <li v-for="(file, index) in skippedFiles" :key="index">
+                {{ file.fileName }}: {{ file.error }}
+              </li>
+            </ul>
+          </v-alert>
+
+          <!-- Row 2: Purchases Preview Table -->
           <v-card rounded="lg" class="preview-card data-preview-card">
             <v-card-title class="d-flex align-center justify-space-between py-2">
               <div class="d-flex align-center">
-                <v-icon class="mr-2">mdi-credit-card</v-icon>
-                {{ t('common.labels.transactionsPreview') }}
+                <v-icon class="mr-2">mdi-cart-outline</v-icon>
+                {{ t('views.purchases.preview') }}
               </div>
               <v-chip
-                v-if="loadedTransactions.length > 0"
+                v-if="loadedPurchases.length > 0"
                 size="small"
                 color="success"
                 variant="tonal"
               >
                 <v-icon start size="small">mdi-swap-horizontal</v-icon>
-                {{ t('common.labels.countTransactions', { count: loadedTransactions.length }) }}
+                {{ t('views.purchases.count', { count: loadedPurchases.length }) }}
               </v-chip>
             </v-card-title>
             <v-card-text>
               <EmptyState
-                v-if="loadedTransactions.length === 0"
-                icon="mdi-credit-card-off"
-                :title="t('common.messages.noTransactionsLoaded')"
-                :subtitle="t('views.paypal.uploadFileToPreview')"
+                v-if="loadedPurchases.length === 0"
+                icon="mdi-cart-off"
+                :title="t('views.purchases.noneLoaded')"
+                :subtitle="t('views.purchases.uploadFileToPreview')"
               />
               <template v-else>
                 <div class="preview-table-container">
@@ -57,54 +75,34 @@
                     <thead>
                       <tr>
                         <th>{{ t('common.labels.date') }}</th>
-                        <th>{{ t('common.labels.name') }}</th>
-                        <th>{{ t('common.labels.type') }}</th>
-                        <th class="text-right">{{ t('views.paypal.gross') }}</th>
-                        <th class="text-right">{{ t('views.paypal.fee') }}</th>
-                        <th>{{ t('common.labels.status') }}</th>
+                        <th>{{ t('views.purchases.shop') }}</th>
+                        <th>{{ t('common.labels.items') }}</th>
+                        <th>{{ t('common.labels.provider') }}</th>
+                        <th class="text-right">{{ t('common.labels.total') }}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr
-                        v-for="(txn, idx) in previewTransactions"
-                        :key="txn.transactionCode || idx"
-                      >
-                        <td class="text-no-wrap">{{ txn.date }}</td>
+                      <tr v-for="purchase in previewPurchases" :key="getPurchaseIdentity(purchase)">
+                        <td class="text-no-wrap">{{ formatPurchaseDate(purchase) }}</td>
                         <td class="text-truncate" style="max-width: 200px">
-                          {{ txn.name || '—' }}
+                          {{ purchase.merchant || purchase.provider }}
                         </td>
-                        <td class="text-no-wrap">
-                          <v-chip size="x-small" variant="tonal">
-                            {{ txn.type }}
-                          </v-chip>
+                        <td class="text-truncate" style="max-width: 300px">
+                          {{ purchase.items?.map(({ name }) => name).join(', ') || '—' }}
                         </td>
-                        <td
-                          class="text-right text-no-wrap font-weight-medium"
-                          :class="txn.gross >= 0 ? 'text-success' : 'text-error'"
-                        >
-                          {{ formatCurrency(txn.gross, txn.currency) }}
-                        </td>
-                        <td class="text-right text-no-wrap text-medium-emphasis">
-                          {{ txn.fee !== 0 ? formatCurrency(txn.fee, txn.currency) : '—' }}
-                        </td>
-                        <td>
-                          <v-chip
-                            size="x-small"
-                            :color="txn.status === 'Abgeschlossen' ? 'success' : 'warning'"
-                            variant="tonal"
-                          >
-                            {{ txn.status }}
-                          </v-chip>
+                        <td class="text-no-wrap">{{ purchase.provider }}</td>
+                        <td class="text-right text-no-wrap font-weight-medium">
+                          {{ formatCurrency(purchase.total, purchase.currency) }}
                         </td>
                       </tr>
                     </tbody>
                   </v-table>
                 </div>
                 <div
-                  v-if="loadedTransactions.length > 10"
+                  v-if="loadedPurchases.length > 10"
                   class="text-center text-caption text-medium-emphasis pt-3"
                 >
-                  {{ t('common.labels.showingFirst', { count: loadedTransactions.length }) }}
+                  {{ t('common.labels.showingFirst', { count: loadedPurchases.length }) }}
                 </div>
               </template>
             </v-card-text>
@@ -120,7 +118,7 @@
           :transactions="preview.transactions.value"
           :count="preview.count.value ?? 0"
           :loading="preview.fetching.value || preview.loadingMore.value"
-          :loading-text="t('views.paypal.loadingText')"
+          :loading-text="t('common.status.fetchingTransactions')"
           @change="debouncedFetchTransactions"
           @load-more="loadMoreTransactions"
           @refresh="preview.refresh()"
@@ -129,7 +127,7 @@
             <v-checkbox
               v-model="excludeProcessed"
               :label="t('common.labels.hideAlreadyProcessed')"
-              :hint="t('views.paypal.alreadyProcessedHint')"
+              :hint="t('views.purchases.alreadyProcessedHint')"
               persistent-hint
               hide-details="auto"
               density="compact"
@@ -148,7 +146,7 @@
           :current="progress.current.value"
           :total="progress.total.value"
           :message="progress.message.value"
-          icon="mdi-credit-card"
+          icon="mdi-cart-outline"
         />
 
         <!-- Empty State -->
@@ -156,7 +154,7 @@
           v-if="!matching && matchResults.length === 0"
           icon="mdi-magnify"
           :title="t('common.messages.readyToMatch')"
-          :subtitle="t('common.messages.clickToMatchPaypal')"
+          :subtitle="t('common.messages.clickToMatchPurchases')"
         />
 
         <!-- Results -->
@@ -200,7 +198,7 @@
             <v-card-text>
               <div class="d-flex align-start">
                 <v-checkbox
-                  v-if="result.matchedPayPalTransactions.length > 0"
+                  v-if="result.matchedPurchases.length > 0"
                   :model-value="selection.isSelected(result.transactionId)"
                   hide-details
                   class="mr-4 mt-0"
@@ -228,14 +226,12 @@
                         }}
                       </div>
                       <ConfidenceBreakdown
-                        v-if="
-                          result.matchedPayPalTransactions.length > 0 && result.confidenceBreakdown
-                        "
+                        v-if="result.matchedPurchases.length > 0 && result.confidenceBreakdown"
                         :score="result.matchConfidence"
-                        :items="getPayPalBreakdownItems(result.confidenceBreakdown)"
+                        :items="getBreakdownItems(result.confidenceBreakdown)"
                       />
                       <ConfidenceChip
-                        v-else-if="result.matchedPayPalTransactions.length > 0"
+                        v-else-if="result.matchedPurchases.length > 0"
                         :score="result.matchConfidence"
                       />
                       <v-chip v-else size="small" color="grey" variant="outlined">
@@ -244,7 +240,25 @@
                     </div>
                   </div>
 
-                  <template v-if="result.matchedPayPalTransactions.length > 0">
+                  <v-alert
+                    v-if="result.relatedPayments.length > 0"
+                    type="warning"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-3"
+                  >
+                    {{ t('views.purchases.relatedPayments') }}:
+                    {{
+                      result.relatedPayments
+                        .map(
+                          (payment) =>
+                            `${formatDate(payment.date)} (${formatCurrency(payment.amount, payment.currency)})`
+                        )
+                        .join(', ')
+                    }}
+                  </v-alert>
+
+                  <template v-if="result.matchedPurchases.length > 0">
                     <v-divider class="my-3" />
 
                     <v-alert
@@ -254,10 +268,10 @@
                       class="mb-3"
                       icon="mdi-link-variant"
                     >
-                      <strong>{{ t('views.paypal.matchedPaypal') }}:</strong>
+                      <strong>{{ t('views.purchases.matched') }}:</strong>
                       <span class="ml-2">{{
-                        result.matchedPayPalTransactions
-                          .map((transaction) => transaction.transactionCode)
+                        result.matchedPurchases
+                          .map((purchase) => `${purchase.provider} ${purchase.id}`)
                           .join(', ')
                       }}</span>
                       <v-chip
@@ -271,30 +285,43 @@
                       </v-chip>
                     </v-alert>
 
-                    <div class="text-subtitle-2 mb-2">{{ t('views.paypal.paypalDetails') }}:</div>
+                    <div class="text-subtitle-2 mb-2">{{ t('views.purchases.details') }}:</div>
                     <v-list
-                      v-for="paypalTransaction in result.matchedPayPalTransactions"
-                      :key="getPayPalTransactionIdentity(paypalTransaction)"
+                      v-for="purchase in result.matchedPurchases"
+                      :key="getPurchaseIdentity(purchase)"
                       density="compact"
                       class="bg-transparent"
                     >
                       <v-list-item class="px-0">
                         <template #prepend>
-                          <v-icon size="small" class="mr-2">mdi-account</v-icon>
+                          <v-icon size="small" class="mr-2">mdi-store</v-icon>
                         </template>
                         <v-list-item-title class="text-body-2">
-                          {{ paypalTransaction.name }}
+                          {{ purchase.merchant || purchase.provider }}
                         </v-list-item-title>
-                        <v-list-item-subtitle v-if="paypalTransaction.recipientEmail">
-                          {{ paypalTransaction.recipientEmail }}
-                        </v-list-item-subtitle>
+                        <v-list-item-subtitle>{{
+                          formatPurchaseDate(purchase)
+                        }}</v-list-item-subtitle>
                       </v-list-item>
-                      <v-list-item v-if="paypalTransaction.itemDescription" class="px-0">
+                      <v-list-item
+                        v-for="(item, index) in purchase.items"
+                        :key="`${getPurchaseIdentity(purchase)}-${index}`"
+                        class="px-0"
+                      >
                         <template #prepend>
                           <v-icon size="small" class="mr-2">mdi-shopping</v-icon>
                         </template>
                         <v-list-item-title class="text-body-2">
-                          {{ paypalTransaction.itemDescription }}
+                          <template v-if="(item.quantity ?? 1) > 1"
+                            >{{ item.quantity }} x
+                          </template>
+                          {{ item.name }}
+                          <template v-if="item.amount !== undefined">
+                            ({{ formatCurrency(item.amount, purchase.currency) }})
+                          </template>
+                          <v-chip v-if="item.returned" size="x-small" variant="tonal" class="ml-1">
+                            {{ t('views.purchases.returned') }}
+                          </v-chip>
                         </v-list-item-title>
                       </v-list-item>
                       <v-list-item class="px-0">
@@ -302,11 +329,11 @@
                           <v-icon size="small" class="mr-2">mdi-cash</v-icon>
                         </template>
                         <v-list-item-title class="text-body-2">
-                          {{ t('views.paypal.gross') }}:
-                          {{ formatCurrency(paypalTransaction.gross, paypalTransaction.currency) }}
-                          <span v-if="paypalTransaction.fee !== 0" class="text-medium-emphasis">
-                            ({{ t('views.paypal.fee') }}:
-                            {{ formatCurrency(paypalTransaction.fee, paypalTransaction.currency) }})
+                          {{ t('common.labels.total') }}:
+                          {{ formatCurrency(purchase.total, purchase.currency) }}
+                          <span v-if="purchase.returns" class="text-medium-emphasis">
+                            ({{ t('views.purchases.returns') }}:
+                            {{ formatCurrency(purchase.returns, purchase.currency) }})
                           </span>
                         </v-list-item-title>
                       </v-list-item>
@@ -314,7 +341,9 @@
 
                     <v-divider class="my-3" />
 
-                    <div class="text-subtitle-2 mb-1">{{ t('views.paypal.newDescription') }}:</div>
+                    <div class="text-subtitle-2 mb-1">
+                      {{ t('views.purchases.newDescription') }}:
+                    </div>
                     <v-text-field
                       v-model="customDescriptions[result.transactionId]"
                       density="compact"
@@ -323,7 +352,7 @@
                       class="mb-3"
                     />
 
-                    <div class="text-subtitle-2 mb-1">{{ t('views.paypal.newNotes') }}:</div>
+                    <div class="text-subtitle-2 mb-1">{{ t('views.purchases.newNotes') }}:</div>
                     <v-textarea
                       v-model="customNotes[result.transactionId]"
                       density="compact"
@@ -345,27 +374,27 @@
           <ManualMatchBoard
             :create-button-text="t('common.buttons.createManualMatch')"
             :create-disabled="!manualMatching.canCreateManualMatch"
-            :source-title="t('views.paypal.unmatchedSourceTitle')"
-            :source-empty-title="t('views.paypal.unmatchedSourceEmptyTitle')"
-            :source-empty-subtitle="t('views.paypal.unmatchedSourceEmptySubtitle')"
-            :source-items="payPalManualSourceItems"
+            :source-title="t('views.purchases.unmatchedSourceTitle')"
+            :source-empty-title="t('views.purchases.unmatchedSourceEmptyTitle')"
+            :source-empty-subtitle="t('views.purchases.unmatchedSourceEmptySubtitle')"
+            :source-items="manualSourceItems"
             :selected-source-ids="manualMatching.selectedSourceIds.value"
-            :selected-source-total="payPalSelectedTotal"
+            :selected-source-total="selectedTotal"
             :transaction-title="t('common.manualMatching.fireflyTransactionsTitle')"
             :transaction-empty-title="t('common.manualMatching.fireflyTransactionsEmptyTitle')"
             :transaction-empty-subtitle="
               t('common.manualMatching.fireflyTransactionsEmptySubtitle')
             "
-            :transaction-items="payPalManualTransactionItems"
+            :transaction-items="manualTransactionItems"
             :selected-transaction-id="manualMatching.selectedTransactionId.value"
             :assignments-title="t('common.manualMatching.currentAssignmentsTitle')"
             :assignments-empty-title="t('common.manualMatching.noAssignmentsTitle')"
-            :assignments="payPalManualAssignments"
+            :assignments="manualAssignments"
             :remove-button-text="t('common.buttons.removeManualMatch')"
             @select-source="manualMatching.selectSource"
             @select-transaction="manualMatching.selectTransaction"
-            @create-match="createPayPalManualMatch"
-            @remove-match="removePayPalManualMatch"
+            @create-match="createManualMatch"
+            @remove-match="removeManualMatch"
           />
         </div>
       </template>
@@ -401,17 +430,15 @@
 import { ref, reactive, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import api from '../services/api';
+import type { BulkUpdateResult } from '@shared/types/app';
 import type {
-  PayPalConfidenceBreakdown,
-  PayPalMatchResult,
-  PayPalTransaction,
-} from '@shared/types/app';
-import {
-  MANUAL_MATCH_CONFIDENCE,
-  createPayPalMatchResult,
-  createPayPalUnmatchedResult,
-  getPayPalTransactionIdentity,
-} from '@shared/utils/extenderMatching';
+  Purchase,
+  PurchaseConfidenceBreakdown,
+  PurchaseMatchResult,
+  SkippedFile,
+} from '@shared/types/purchases';
+import { MANUAL_MATCH_CONFIDENCE } from '@shared/utils/extenderMatching';
+import { createPurchaseMatchResult, getPurchaseIdentity } from '@shared/utils/purchaseMatching';
 import {
   WizardStepper,
   ConfidenceChip,
@@ -423,6 +450,7 @@ import {
   FinalActionButton,
   FileUploadCard,
   ManualMatchBoard,
+  UserScriptList,
 } from '../components/common';
 import type { BreakdownItem } from '../components/common/ConfidenceBreakdown.vue';
 import type {
@@ -440,7 +468,11 @@ import {
   type ProgressData,
   type ValidationErrorData,
 } from '../composables';
-import { formatCurrency, formatDate, PayPalMatchResultSchema, validateFileSize } from '../utils';
+import { useUserScriptImport } from '../composables/useUserScriptImport';
+import { formatCurrency, formatDate, PurchaseMatchResultSchema, validateFileSize } from '../utils';
+
+// Same limit as the server
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const { showSnackbar } = useSnackbar();
 const { t } = useI18n();
@@ -448,21 +480,22 @@ const { t } = useI18n();
 const currentStep = ref(1);
 const wizardSteps = computed(() => [
   {
-    title: t('views.paypal.steps.uploadActivity.title'),
-    subtitle: t('views.paypal.steps.uploadActivity.subtitle'),
+    title: t('views.purchases.steps.uploadFiles.title'),
+    subtitle: t('views.purchases.steps.uploadFiles.subtitle'),
   },
   { title: t('common.steps.dateRange'), subtitle: t('common.steps.selectTransactionsToMatch') },
   { title: t('common.steps.matchReview'), subtitle: t('common.steps.reviewAndApplyChanges') },
   {
-    title: t('views.paypal.steps.manualMatch.title'),
-    subtitle: t('views.paypal.steps.manualMatch.subtitle'),
+    title: t('common.labels.manualMatch'),
+    subtitle: t('views.purchases.steps.manualMatch.subtitle'),
   },
 ]);
 
 const uploadFile = ref<File[]>([]);
 const uploading = ref(false);
-const loadedTransactions = ref<PayPalTransaction[]>([]);
-const previewTransactions = computed(() => loadedTransactions.value.slice(0, 10));
+const loadedPurchases = ref<Purchase[]>([]);
+const skippedFiles = ref<SkippedFile[]>([]);
+const previewPurchases = computed(() => loadedPurchases.value.slice(0, 10));
 
 const startDate = ref<string>();
 const endDate = ref<string>();
@@ -472,7 +505,7 @@ const preview = useTransactionPreview();
 const matching = ref(false);
 const applying = ref(false);
 const hasMatched = ref(false);
-const matchResults = ref<PayPalMatchResult[]>([]);
+const matchResults = ref<PurchaseMatchResult[]>([]);
 const customDescriptions = reactive<Record<string, string>>({});
 const customNotes = reactive<Record<string, string>>({});
 
@@ -480,37 +513,38 @@ const progress = useProgress('Initializing...');
 const selection = useSelection<string>();
 
 const matchedResults = computed(() =>
-  matchResults.value.filter((result) => result.matchedPayPalTransactions.length > 0)
+  matchResults.value.filter((result) => result.matchedPurchases.length > 0)
 );
 const unmatchedResults = computed(() =>
-  matchResults.value.filter((result) => result.matchedPayPalTransactions.length === 0)
+  matchResults.value.filter((result) => result.matchedPurchases.length === 0)
 );
 const matchedCount = computed(() => matchedResults.value.length);
 const unmatchedCount = computed(() => unmatchedResults.value.length);
 
-const manualMatching = useManualMatchAssignments<PayPalTransaction, PayPalMatchResult>({
-  sourceItems: loadedTransactions,
+const manualMatching = useManualMatchAssignments<Purchase, PurchaseMatchResult>({
+  sourceItems: loadedPurchases,
   matchResults,
   customDescriptions,
   customNotes,
   allowMultipleSources: true,
   adapter: {
-    getSourceId: getPayPalTransactionIdentity,
-    getMatchedSources: (result) => result.matchedPayPalTransactions,
-    isMatched: (result) => result.matchedPayPalTransactions.length > 0,
+    getSourceId: getPurchaseIdentity,
+    getMatchedSources: (result) => result.matchedPurchases,
+    isMatched: (result) => result.matchedPurchases.length > 0,
     isManualMatch: (result) => result.matchMethod === 'manual',
     createManualResult: ({ transactionId, transaction, sources }) =>
-      createPayPalMatchResult({
+      createPurchaseMatchResult({
         transactionId,
         transaction,
-        matchedPayPalTransactions: sources,
+        matchedPurchases: sources,
         matchConfidence: MANUAL_MATCH_CONFIDENCE,
         matchMethod: 'manual',
       }),
     createUnmatchedResult: ({ transactionId, transaction }) =>
-      createPayPalUnmatchedResult({
+      createPurchaseMatchResult({
         transactionId,
         transaction,
+        matchedPurchases: [],
       }),
   },
 });
@@ -521,45 +555,31 @@ const allMatchesSelected = computed(
     matchedResults.value.every((result) => selection.isSelected(result.transactionId))
 );
 
-const payPalManualSourceItems = computed<ManualMatchBoardItem[]>(() =>
-  manualMatching.unmatchedSourceItems.value.map((transaction) => {
-    const lines = [
-      transaction.transactionCode || t('views.paypal.transactionCode'),
-      transaction.itemDescription,
-      transaction.recipientEmail,
-    ].filter(Boolean);
-
-    return {
-      id: getPayPalTransactionIdentity(transaction),
-      title: transaction.name || transaction.transactionCode || t('navigation.paypal'),
-      subtitle: [transaction.date, transaction.type].filter(Boolean).join(' • '),
-      amount: formatCurrency(transaction.gross, transaction.currency),
-      chips: [
-        {
-          label: transaction.status,
-          color: transaction.status === 'Abgeschlossen' ? 'success' : 'warning',
-        },
-      ],
-      lines,
-    };
-  })
+const manualSourceItems = computed<ManualMatchBoardItem[]>(() =>
+  manualMatching.unmatchedSourceItems.value.map((purchase) => ({
+    id: getPurchaseIdentity(purchase),
+    title: getTitle(purchase),
+    subtitle: getSubtitle(purchase),
+    amount: formatCurrency(purchase.total, purchase.currency),
+    lines: [...new Set(purchase.items?.map(({ name }) => name))],
+  }))
 );
 
-const payPalSelectedTotal = computed(() => {
-  const transactions = manualMatching.selectedSources.value;
-  const currency = transactions[0]?.currency;
+const selectedTotal = computed(() => {
+  const purchases = manualMatching.selectedSources.value;
+  const currency = purchases[0]?.currency;
   // Amounts in different currencies have no meaningful sum
-  if (!currency || transactions.some((transaction) => transaction.currency !== currency)) {
+  if (!currency || purchases.some((purchase) => purchase.currency !== currency)) {
     return undefined;
   }
 
   return formatCurrency(
-    transactions.reduce((sum, transaction) => sum + transaction.gross, 0),
+    purchases.reduce((sum, purchase) => sum + purchase.total, 0),
     currency
   );
 });
 
-const payPalManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
+const manualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
   manualMatching.unmatchedTransactions.value.map((result) => {
     const split = result.transaction;
     const lines = [split.destination_name || split.source_name].filter(Boolean);
@@ -574,17 +594,11 @@ const payPalManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
   })
 );
 
-const payPalManualAssignments = computed<ManualMatchBoardAssignment[]>(() =>
+const manualAssignments = computed<ManualMatchBoardAssignment[]>(() =>
   manualMatching.manualMatches.value.map((result) => ({
     id: result.transactionId,
-    sourceTitle: result.matchedPayPalTransactions
-      .map((transaction) => transaction.name || transaction.transactionCode)
-      .join(', '),
-    sourceSubtitle: result.matchedPayPalTransactions
-      .map((transaction) =>
-        [transaction.date, transaction.transactionCode].filter(Boolean).join(' • ')
-      )
-      .join(', '),
+    sourceTitle: result.matchedPurchases.map(getTitle).join(', '),
+    sourceSubtitle: result.matchedPurchases.map(getSubtitle).join(', '),
     transactionTitle: result.transaction.description,
     transactionSubtitle: formatDate(result.transaction.date),
   }))
@@ -593,7 +607,7 @@ const payPalManualAssignments = computed<ManualMatchBoardAssignment[]>(() =>
 const canProceed = computed(() => {
   switch (currentStep.value) {
     case 1:
-      return loadedTransactions.value.length > 0;
+      return loadedPurchases.value.length > 0;
     case 2:
       return preview.count.value !== null && preview.count.value > 0;
     default:
@@ -615,7 +629,7 @@ const stepLoading = computed(() => {
 const nextButtonText = computed(() => {
   switch (currentStep.value) {
     case 1:
-      return t('views.paypal.buttons.configureDateRange');
+      return t('views.purchases.buttons.configureDateRange');
     case 2:
       return t('common.buttons.matchTransactions');
     case 3:
@@ -627,8 +641,8 @@ const nextButtonText = computed(() => {
 
 const statusMessage = computed(() => {
   if (currentStep.value === 1) {
-    return loadedTransactions.value.length > 0
-      ? t('common.labels.countTransactionsLoaded', { count: loadedTransactions.value.length })
+    return loadedPurchases.value.length > 0
+      ? t('views.purchases.count', { count: loadedPurchases.value.length })
       : '';
   }
 
@@ -640,7 +654,7 @@ const statusMessage = computed(() => {
   }
 
   if ((currentStep.value === 3 || currentStep.value === 4) && matchResults.value.length > 0) {
-    return t('views.paypal.messages.matchesFound', {
+    return t('views.purchases.messages.matchesFound', {
       matches: matchedCount.value,
       total: matchResults.value.length,
     });
@@ -651,7 +665,7 @@ const statusMessage = computed(() => {
 
 const statusColor = computed(() => {
   if (currentStep.value === 1) {
-    return loadedTransactions.value.length > 0 ? 'success' : '';
+    return loadedPurchases.value.length > 0 ? 'success' : '';
   }
 
   if (currentStep.value === 2 && preview.count.value !== null) {
@@ -675,7 +689,7 @@ function debouncedFetchTransactions() {
 }
 
 async function fetchTransactionCount() {
-  await preview.fetchCount('/paypal/count-transactions', {
+  await preview.fetchCount('/purchases/count-transactions', {
     startDate: startDate.value,
     endDate: endDate.value,
     excludeProcessed: excludeProcessed.value,
@@ -684,46 +698,48 @@ async function fetchTransactionCount() {
 }
 
 async function loadMoreTransactions() {
-  await preview.loadMore('/paypal/count-transactions', {
+  await preview.loadMore('/purchases/count-transactions', {
     startDate: startDate.value,
     endDate: endDate.value,
     excludeProcessed: excludeProcessed.value,
   });
 }
 
-async function uploadTransactions(fileOrFiles: File | File[] | null) {
-  const file = Array.isArray(fileOrFiles) ? fileOrFiles[0] : fileOrFiles;
+async function uploadFiles(fileOrFiles: File | File[] | null) {
+  const files = Array.isArray(fileOrFiles) ? fileOrFiles : fileOrFiles ? [fileOrFiles] : [];
+  if (files.length === 0) return;
 
-  if (!file) return;
-
-  const sizeValidation = validateFileSize(file);
-  if (!sizeValidation.valid) {
-    showSnackbar(sizeValidation.error!, 'error');
-    return;
+  for (const file of files) {
+    const sizeValidation = validateFileSize(file, MAX_UPLOAD_BYTES);
+    if (!sizeValidation.valid) {
+      showSnackbar(`${file.name}: ${sizeValidation.error}`, 'error');
+      return;
+    }
   }
 
   uploading.value = true;
 
   try {
     const formData = new FormData();
-    formData.append('file', file);
+    files.forEach((file) => formData.append('files', file));
 
-    const response = await api.post('/paypal/upload', formData, {
+    const response = await api.post('/purchases/upload', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
 
-    loadedTransactions.value = response.data.data.transactions;
+    loadedPurchases.value = response.data.data.purchases;
+    skippedFiles.value = response.data.data.skipped;
     manualMatching.resetAll();
     showSnackbar(
-      t('views.paypal.messages.transactionsLoaded', { count: loadedTransactions.value.length }),
-      'success'
+      t('views.purchases.messages.purchasesLoaded', { count: loadedPurchases.value.length }),
+      loadedPurchases.value.length > 0 ? 'success' : 'warning'
     );
   } catch (error) {
     console.error('Upload error:', error);
     showSnackbar(
-      error instanceof Error ? error.message : t('views.paypal.messages.failedToUpload'),
+      error instanceof Error ? error.message : t('views.purchases.messages.failedToUpload'),
       'error'
     );
   } finally {
@@ -731,6 +747,9 @@ async function uploadTransactions(fileOrFiles: File | File[] | null) {
     uploadFile.value = [];
   }
 }
+
+// A user script on the website of a shop passed its file on
+useUserScriptImport('purchases', uploadFiles);
 
 function onStepNext(step: number) {
   if (step === 2) {
@@ -744,14 +763,15 @@ function onStepNext(step: number) {
 
 async function onReset() {
   try {
-    await api.delete('/paypal/transactions');
+    await api.delete('/purchases');
   } catch {
     // Ignore errors on reset
   }
 
   currentStep.value = 1;
   uploadFile.value = [];
-  loadedTransactions.value = [];
+  loadedPurchases.value = [];
+  skippedFiles.value = [];
   startDate.value = undefined;
   endDate.value = undefined;
   excludeProcessed.value = true;
@@ -770,7 +790,7 @@ const { processStream } = useStreamProcessor();
 const validationErrorCount = ref(0);
 
 function handleStreamEvent(
-  event: StreamEvent<PayPalMatchResult | ProgressData | ValidationErrorData | { error: string }>
+  event: StreamEvent<PurchaseMatchResult | ProgressData | ValidationErrorData | { error: string }>
 ) {
   switch (event.type) {
     case 'progress': {
@@ -785,10 +805,10 @@ function handleStreamEvent(
       break;
     }
     case 'result': {
-      const result = event.data as PayPalMatchResult;
+      const result = event.data as PurchaseMatchResult;
       if (result && result.transactionId) {
         matchResults.value.push(result);
-        if (result.matchedPayPalTransactions.length > 0) {
+        if (result.matchedPurchases.length > 0) {
           customDescriptions[result.transactionId] = result.suggestedDescription || '';
           customNotes[result.transactionId] = result.suggestedNotes || '';
         }
@@ -823,14 +843,14 @@ async function matchTransactions() {
 
   try {
     await processStream(
-      '/api/paypal/stream-match',
+      '/api/purchases/stream-match',
       {
         startDate: startDate.value,
         endDate: endDate.value,
         excludeProcessed: excludeProcessed.value,
       },
       handleStreamEvent,
-      { includeSession: true, resultSchema: PayPalMatchResultSchema }
+      { includeSession: true, resultSchema: PurchaseMatchResultSchema }
     );
 
     hasMatched.value = true;
@@ -841,7 +861,7 @@ async function matchTransactions() {
       );
     } else if (matchedCount.value > 0) {
       showSnackbar(
-        t('views.paypal.messages.matchesFound', {
+        t('views.purchases.messages.matchesFound', {
           matches: matchedCount.value,
           total: matchResults.value.length,
         }),
@@ -862,48 +882,49 @@ function toggleSelectAllMatches() {
   selection.toggleAll(matchedResults.value.map((result) => result.transactionId));
 }
 
-function createPayPalManualMatch() {
+function createManualMatch() {
   const transactionId = manualMatching.createManualMatch();
   if (!transactionId) {
     return;
   }
 
   selection.toggle(transactionId, true);
-  showSnackbar(t('views.paypal.messages.manualMatchCreated'), 'success');
+  showSnackbar(t('views.purchases.messages.manualMatchCreated'), 'success');
 }
 
-function removePayPalManualMatch(transactionId: string) {
+function removeManualMatch(transactionId: string) {
   manualMatching.removeManualMatch(transactionId);
   selection.toggle(transactionId, false);
-  showSnackbar(t('views.paypal.messages.manualMatchRemoved'), 'info');
+  showSnackbar(t('views.purchases.messages.manualMatchRemoved'), 'info');
 }
 
 async function applySelected() {
   applying.value = true;
-
   try {
     const matches = matchResults.value
       .filter(
-        (result) =>
-          selection.isSelected(result.transactionId) && result.matchedPayPalTransactions.length > 0
+        (result) => selection.isSelected(result.transactionId) && result.matchedPurchases.length > 0
       )
       .map((result) => ({
         transactionId: result.transactionId,
         journalId: result.transaction.transaction_journal_id,
         newDescription: customDescriptions[result.transactionId] || result.suggestedDescription,
         newNotes: customNotes[result.transactionId] || result.suggestedNotes,
+        providers: [...new Set(result.matchedPurchases.map(({ provider }) => provider))],
       }));
 
-    const response = await api.post('/paypal/apply', { matches });
-    const result = response.data.data;
+    const response = await api.post('/purchases/apply', { matches });
+    const result: BulkUpdateResult = response.data.data;
 
     showSnackbar(
       result.failed.length > 0
-        ? t('views.paypal.messages.descriptionsUpdatedWithFailed', {
+        ? t('views.purchases.messages.descriptionsUpdatedWithFailed', {
             successful: result.successful.length,
             failed: result.failed.length,
           })
-        : t('views.paypal.messages.descriptionsUpdated', { successful: result.successful.length }),
+        : t('views.purchases.messages.descriptionsUpdated', {
+            successful: result.successful.length,
+          }),
       result.failed.length > 0 ? 'warning' : 'success'
     );
 
@@ -926,42 +947,34 @@ async function applySelected() {
   }
 }
 
-function getPayPalBreakdownItems(breakdown: PayPalConfidenceBreakdown): BreakdownItem[] {
+const formatPurchaseDate = ({ date }: Purchase): string => (date ? formatDate(date) : '');
+
+const getTitle = ({ merchant, provider }: Purchase): string => merchant || provider;
+
+const getSubtitle = (purchase: Purchase): string =>
+  [formatPurchaseDate(purchase), purchase.provider, purchase.id].filter(Boolean).join(' • ');
+
+function getBreakdownItems(breakdown: PurchaseConfidenceBreakdown): BreakdownItem[] {
   return [
     {
-      label: t('views.paypal.confidenceBreakdown.paymentMatch'),
-      value: breakdown.paymentMatch,
-      max: 0.3,
+      label: t('views.purchases.confidenceBreakdown.reference'),
+      value: breakdown.referenceMatch,
+      max: 0.9,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.transactionCode'),
-      value: breakdown.transactionCodeMatch,
-      max: 0.7,
-    },
-    {
-      label: t('views.paypal.confidenceBreakdown.bankReference'),
-      value: breakdown.bankReferenceMatch,
-      max: 0.7,
-    },
-    {
-      label: t('views.paypal.confidenceBreakdown.amountMatch'),
+      label: t('views.purchases.confidenceBreakdown.amountMatch'),
       value: breakdown.amountMatch,
-      max: 0.3,
+      max: breakdown.referenceMatch > 0 ? 0.1 : 0.7,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.exactAmountBonus'),
-      value: breakdown.exactAmountBonus,
-      max: 0.1,
-    },
-    {
-      label: t('views.paypal.confidenceBreakdown.dateProximity'),
+      label: t('views.purchases.confidenceBreakdown.dateProximity'),
       value: breakdown.dateProximity,
       max: 0.1,
     },
     {
-      label: t('views.paypal.confidenceBreakdown.nameMatch'),
+      label: t('views.purchases.confidenceBreakdown.nameMatch'),
       value: breakdown.nameMatch,
-      max: 0.05,
+      max: 0.4,
     },
   ];
 }

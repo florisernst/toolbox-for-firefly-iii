@@ -3,7 +3,7 @@
  *
  * Manages lifecycle and eviction of in-memory session-scoped data:
  * - Amazon order extenders
- * - PayPal extenders
+ * - Purchase extenders
  * - FinTS clients
  * - Transaction caches
  *
@@ -182,8 +182,8 @@ class SessionStore<T> {
 /** Amazon order extenders - imported dynamically to avoid circular deps */
 let amazonExtenders: SessionStore<unknown> | null = null;
 
-/** PayPal extenders */
-let paypalExtenders: SessionStore<unknown> | null = null;
+/** Purchase extenders */
+let purchaseExtenders: SessionStore<unknown> | null = null;
 
 /** FinTS clients */
 let fintsClients: SessionStore<unknown> | null = null;
@@ -208,13 +208,13 @@ export function getAmazonExtenderStore<T>(): SessionStore<T> {
 }
 
 /**
- * Get or create the PayPal extenders store
+ * Get or create the Purchase extenders store
  */
-export function getPayPalExtenderStore<T>(): SessionStore<T> {
-  if (!paypalExtenders) {
-    paypalExtenders = new SessionStore<unknown>('PayPalExtenders');
+export function getPurchaseExtenderStore<T>(): SessionStore<T> {
+  if (!purchaseExtenders) {
+    purchaseExtenders = new SessionStore<unknown>('PurchaseExtenders');
   }
-  return paypalExtenders as SessionStore<T>;
+  return purchaseExtenders as SessionStore<T>;
 }
 
 /**
@@ -256,8 +256,8 @@ export async function clearSessionData(sessionId: string): Promise<void> {
     promises.push(amazonExtenders.delete(sessionId));
   }
 
-  if (paypalExtenders?.has(sessionId)) {
-    promises.push(paypalExtenders.delete(sessionId));
+  if (purchaseExtenders?.has(sessionId)) {
+    promises.push(purchaseExtenders.delete(sessionId));
   }
 
   if (fintsClients?.has(sessionId)) {
@@ -291,8 +291,8 @@ async function runCleanup(): Promise<void> {
     totalEvicted += await amazonExtenders.evictExpired();
   }
 
-  if (paypalExtenders) {
-    totalEvicted += await paypalExtenders.evictExpired();
+  if (purchaseExtenders) {
+    totalEvicted += await purchaseExtenders.evictExpired();
   }
 
   if (fintsClients) {
@@ -354,7 +354,7 @@ export function stopCleanupInterval(): void {
 export function getStoreStats(): Record<string, number> {
   return {
     amazonExtenders: amazonExtenders?.size ?? 0,
-    paypalExtenders: paypalExtenders?.size ?? 0,
+    purchaseExtenders: purchaseExtenders?.size ?? 0,
     fintsClients: fintsClients?.size ?? 0,
     fintsDialogStates: fintsDialogStates?.size ?? 0,
     transactionCacheSessions: transactionCacheSessions.size,

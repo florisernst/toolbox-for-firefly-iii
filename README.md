@@ -11,7 +11,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 
-Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via Amazon/PayPal exports.
+Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools for duplicate detection, subscription analysis, AI-powered categorization, bank imports and transaction enrichment via exports of Amazon, PayPal and others.
 
 > [!WARNING]
 > **AI-Generated Code Disclosure**
@@ -33,7 +33,7 @@ Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools 
     - [AI Category Suggestions](#ai-category-suggestions)
     - [AI Tag Suggestions](#ai-tag-suggestions)
     - [Amazon Order Extender](#amazon-order-extender)
-    - [PayPal Extender](#paypal-extender)
+    - [Purchase Extender](#purchase-extender)
     - [CSV Importer](#csv-importer)
     - [FinTS Importer](#fints-importer)
   - [Installation](#installation)
@@ -79,11 +79,15 @@ Recommends tags for transactions based on description analysis and your existing
 
 Enriches transactions with Amazon order details (item names, IDs). Requires JSON export from the [Order History Exporter for Amazon](https://github.com/xenolphthalein/order-history-exporter-for-amazon) extension. Matches the payments listed for each order, including combined and partial payments and refunds. Orders without payment details are matched by total and date, so enable the transaction details option when exporting.
 
-### PayPal Extender
+### Purchase Extender
 
-Adds merchant names, emails, and transaction IDs to Firefly III transactions using PayPal CSV activity exports. Matches the amount charged to the card or bank account, so purchases in foreign currencies or partly paid from the PayPal balance are found too, as well as refunds.
+Payment services hide what was bought: the bank statement only names the service. The Purchase Extender adds shop, items and order numbers to these transactions. It reads PayPal activity reports, and [purchase files](docs/extensions.md#purchase-files) for all other services. Several files can be loaded at once, and further uploads are added.
 
-Only German exports are supported. Choose all transactions ("Alle Transaktionen") when downloading the report, as the card and bank payments are listed in their own rows.
+Every match shows its confidence and the new description and notes. Only what you select and apply is written to Firefly III. Transactions are tagged so that they can be skipped next time. A warning shows other payments with the same reference, which can reveal purchases that were paid twice.
+
+**PayPal:** matches the amount charged to the card or bank account, so purchases in foreign currencies or partly paid from the PayPal balance are found too, as well as refunds.
+
+Only German PayPal exports are supported. Choose all transactions ("Alle Transaktionen") when downloading the report, as the card and bank payments are listed in their own rows.
 
 ### CSV Importer
 

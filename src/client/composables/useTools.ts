@@ -114,14 +114,14 @@ export const TOOL_UI_CONFIG: Record<string, ToolUIConfig> = {
     route: '/amazon',
     requiresAI: false,
   },
-  paypalExtender: {
-    id: 'paypalExtender',
-    titleKey: 'navigation.paypal',
+  purchaseExtender: {
+    id: 'purchaseExtender',
+    titleKey: 'navigation.purchases',
     subtitleKey: 'navigation.paymentDetails',
-    descriptionKey: 'views.home.toolDescriptions.paypalExtender',
+    descriptionKey: 'views.home.toolDescriptions.purchaseExtender',
     icon: 'mdi-credit-card-outline',
     color: 'indigo',
-    route: '/paypal',
+    route: '/purchases',
     requiresAI: false,
   },
   bankConverter: {
@@ -154,7 +154,7 @@ const TOOL_ORDER = [
   'aiCategorySuggestions',
   'aiTagSuggestions',
   'amazonExtender',
-  'paypalExtender',
+  'purchaseExtender',
   'bankConverter',
   'fintsImporter',
 ];

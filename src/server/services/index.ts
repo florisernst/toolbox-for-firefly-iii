@@ -4,7 +4,7 @@ export { SubscriptionFinder } from './subscriptionFinder.js';
 export { LinkFinder } from './linkFinder.js';
 export { AISuggestionService } from './aiSuggestions.js';
 export { AmazonOrderExtender } from './amazonExtender.js';
-export { PayPalExtender } from './paypalExtender.js';
+export { PurchaseExtender } from './purchaseExtender.js';
 export { getFinTSBankIndex, preloadFinTSBankIndex } from './fintsBankIndex.js';
 export {
   getStoredSystemId,
@@ -28,7 +28,7 @@ export {
 // Session lifecycle management
 export {
   getAmazonExtenderStore,
-  getPayPalExtenderStore,
+  getPurchaseExtenderStore,
   getFinTSClientStore,
   getFinTSDialogStateStore,
   trackTransactionCacheSession,

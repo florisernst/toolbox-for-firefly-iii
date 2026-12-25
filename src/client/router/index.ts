@@ -58,11 +58,12 @@ const routes: RouteRecordRaw[] = [
     meta: getToolMeta('/amazon'),
   },
   {
-    path: '/paypal',
-    name: 'PayPal',
-    component: () => import('../views/PayPalView.vue'),
-    meta: getToolMeta('/paypal'),
+    path: '/purchases',
+    name: 'Purchases',
+    component: () => import('../views/PurchasesView.vue'),
+    meta: getToolMeta('/purchases'),
   },
+  { path: '/paypal', redirect: '/purchases' },
   {
     path: '/converter',
     name: 'Converter',

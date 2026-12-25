@@ -6,7 +6,10 @@ describe('useUserScriptImport', () => {
   it('announces itself and accepts files from the same page only', async () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const onImport = vi.fn().mockResolvedValue(undefined);
-    const app = createApp({ setup: () => useUserScriptImport(onImport), render: () => null });
+    const app = createApp({
+      setup: () => useUserScriptImport('csv', onImport),
+      render: () => null,
+    });
     app.mount(document.createElement('div'));
     expect(postMessage).toHaveBeenCalledWith(
       { type: 'csv-importer-ready' },

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Toolbox for Firefly III is a web application that extends Firefly III (personal finance manager) with automation tools. It provides features like duplicate detection, AI-powered category/tag suggestions, subscription pattern detection, and Amazon/PayPal transaction matching.
+Toolbox for Firefly III is a web application that extends Firefly III (personal finance manager) with automation tools. It provides features like duplicate detection, AI-powered category/tag suggestions, subscription pattern detection, and matching of Amazon orders and PayPal or other purchases.
 
 ---
 
@@ -17,7 +17,7 @@ Toolbox for Firefly III is a web application that extends Firefly III (personal 
 ### Backend
 - **Express.js** with TypeScript
 - **Server-Sent Events (SSE)** for streaming progress updates
-- **Session-based state** for multi-step operations (Amazon/PayPal uploads)
+- **Session-based state** for multi-step operations (Amazon/purchase uploads)
 
 ### Shared
 - Common TypeScript types in `src/shared/types/`
@@ -59,7 +59,7 @@ Use these shared components:
 - `DateRangeStep` - Date picker + transaction preview
 - `ResultsSummaryCard` - Stats chips + select all + action button
 - `FinalActionButton` - Primary action that toggles to "Re-run" after first use
-- `FileUploadCard` - File input with preview (Amazon/PayPal)
+- `FileUploadCard` - File input with preview (Amazon/purchases)
 - `ProgressCard` - Progress bar during streaming operations
 
 ### Composables
@@ -200,7 +200,7 @@ const current = getLocale(); // 'en' | 'de'
 ## Things to Watch Out For
 
 1. **Don't start dev servers** - User runs `npm run dev` themselves
-2. **Stream endpoints need session** - Amazon/PayPal use `{ includeSession: true }`
+2. **Stream endpoints need session** - Amazon/purchases use `{ includeSession: true }`
 3. **Vuetify components are global** - No need to import `v-*` components
 4. **Check existing patterns first** - The codebase has established abstractions
 5. **Test with typecheck** - Vue SFC errors only surface with `vue-tsc`

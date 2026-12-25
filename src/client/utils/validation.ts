@@ -421,54 +421,67 @@ export const AmazonMatchResultSchema = z.object({
 export type ValidatedAmazonMatchResult = z.infer<typeof AmazonMatchResultSchema>;
 
 /**
- * PayPal confidence breakdown
+ * Purchase match result from stream
  */
-export const PayPalConfidenceBreakdownSchema = z.object({
-  paymentMatch: z.number(),
-  transactionCodeMatch: z.number(),
-  bankReferenceMatch: z.number(),
-  amountMatch: z.number(),
-  exactAmountBonus: z.number(),
-  dateProximity: z.number(),
-  nameMatch: z.number(),
+export const PurchaseSchema = z.object({
+  provider: z.string(),
+  id: z.string(),
+  merchant: z.string(),
+  date: z.string().optional(),
+  total: z.number(),
+  currency: z.string(),
+  references: z.array(z.string()).optional(),
+  items: z
+    .array(
+      z.object({
+        name: z.string(),
+        quantity: z.number().optional(),
+        amount: z.number().optional(),
+        returned: z.boolean().optional(),
+      })
+    )
+    .optional(),
+  payments: z
+    .array(
+      z.object({
+        date: z.string(),
+        amount: z.number(),
+        currency: z.string().optional(),
+        open: z.boolean().optional(),
+      })
+    )
+    .optional(),
+  shipping: z.number().optional(),
+  discount: z.number().optional(),
+  returns: z.number().optional(),
+  details: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
 });
 
-/**
- * PayPal transaction (simplified schema for validation)
- * Full type has many fields, we validate the critical ones
- */
-export const PayPalTransactionSchema = z
-  .object({
-    date: z.string(),
-    time: z.string(),
-    timezone: z.string(),
-    name: z.string(),
-    type: z.string(),
-    status: z.string(),
-    currency: z.string(),
-    gross: z.number(),
-    fee: z.number(),
-    net: z.number(),
-    transactionCode: z.string(),
-    // Allow additional fields without validation
-  })
-  .passthrough();
-
-/**
- * PayPal match result from stream
- */
-export const PayPalMatchResultSchema = z.object({
+export const PurchaseMatchResultSchema = z.object({
   transactionId: z.string(),
   transaction: FireflyTransactionSplitSchema,
-  matchedPayPalTransactions: z.array(PayPalTransactionSchema),
+  matchedPurchases: z.array(PurchaseSchema),
   matchConfidence: z.number(),
-  confidenceBreakdown: PayPalConfidenceBreakdownSchema.optional(),
+  confidenceBreakdown: z
+    .object({
+      referenceMatch: z.number(),
+      amountMatch: z.number(),
+      dateProximity: z.number(),
+      nameMatch: z.number(),
+    })
+    .optional(),
+  relatedPayments: z.array(
+    z.object({
+      transactionId: z.string(),
+      date: z.string(),
+      amount: z.number(),
+      currency: z.string(),
+    })
+  ),
   suggestedDescription: z.string(),
   suggestedNotes: z.string(),
   matchMethod: z.enum(['automatic', 'manual']).optional(),
 });
-
-export type ValidatedPayPalMatchResult = z.infer<typeof PayPalMatchResultSchema>;
 
 // =============================================================================
 // Tool Status Schema

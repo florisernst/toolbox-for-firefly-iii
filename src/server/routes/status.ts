@@ -135,10 +135,10 @@ router.get('/tools', (_req: Request, res: Response) => {
       description: 'Extend Amazon order descriptions with item details',
     },
     {
-      name: 'paypalExtender',
+      name: 'purchaseExtender',
       available: isFireflyConfigured(),
       requiresConfig: ['FIREFLY_API_URL', 'FIREFLY_API_TOKEN'],
-      description: 'Extend PayPal transaction descriptions with payment details',
+      description: 'Extend payments to PayPal and other providers with shop and items',
     },
     {
       name: 'bankConverter',

@@ -53,7 +53,7 @@
                       <tr>
                         <th>{{ t('views.amazon.orderID') }}</th>
                         <th>{{ t('common.labels.date') }}</th>
-                        <th>{{ t('views.amazon.items') }}</th>
+                        <th>{{ t('common.labels.items') }}</th>
                         <th class="text-right">{{ t('common.labels.amount') }}</th>
                         <th>{{ t('common.labels.status') }}</th>
                       </tr>

@@ -11,6 +11,9 @@ const FUNDING_TYPES = new Set([
   'Von Nutzer eingeleitete Abbuchung', // paid out to the bank account
 ]);
 
+/** Whether the row is a payment of the linked card or bank account, or one to it */
+export const isFunding = ({ type }: PayPalTransaction): boolean => FUNDING_TYPES.has(type);
+
 const CURRENCY_CONVERSION_TYPE = 'Allgemeine Währungsumrechnung';
 const REVERSAL_PREFIX = 'Rückbuchung';
 
@@ -31,7 +34,7 @@ export function parsePayPalAmount(value: string): number {
 }
 
 /** Convert a PayPal date (DD.MM.YYYY) to YYYY-MM-DD. */
-function toIsoDate(date: string): string {
+export function toIsoDate(date: string): string {
   const [day, month, year] = date.split('.');
   return year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : date;
 }
@@ -58,12 +61,11 @@ export function linkPayPalPayments(rows: PayPalTransaction[]): PayPalTransaction
   const payments = new Map<PayPalTransaction, PayPalPayment[]>();
   const linkedRows = new Set<PayPalTransaction>();
   for (const row of rows) {
-    const isFunding = FUNDING_TYPES.has(row.type);
-    if (!isFunding && row.type !== CURRENCY_CONVERSION_TYPE) continue;
+    if (!isFunding(row) && row.type !== CURRENCY_CONVERSION_TYPE) continue;
 
     const purchase = rowsByCode.get(row.relatedTransactionCode);
     if (purchase) linkedRows.add(row);
-    if (!isFunding || row.gross === 0 || reversedCodes.has(row.transactionCode)) continue;
+    if (!isFunding(row) || row.gross === 0 || reversedCodes.has(row.transactionCode)) continue;
 
     const owner = purchase ?? row;
     payments.set(owner, [
@@ -82,34 +84,4 @@ export function linkPayPalPayments(rows: PayPalTransaction[]): PayPalTransaction
       const rowPayments = payments.get(row);
       return rowPayments ? { ...row, payments: rowPayments } : row;
     });
-}
-
-const GENERIC_PAYEE_WORDS = new Set(['gmbh', 'limited', 'europe', 'paypal']);
-const MIN_WORD_LENGTH = 4;
-const MIN_PREFIX_LENGTH = 5;
-
-const squeeze = (text: string): string =>
-  text
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '');
-
-/**
- * Whether a statement text names the payee. Card statements shorten it and drop the spaces,
- * e.g. "PAYPAL *EXAMPLESHO" for "Example Shop Ltd".
- */
-export function mentionsPayee(description: string, payee: string): boolean {
-  const text = squeeze(description.replace(/^paypal[^*]*\*/i, ''));
-  if (!text) return false;
-
-  const prefix = squeeze(payee).slice(0, MIN_PREFIX_LENGTH);
-  if (prefix.length === MIN_PREFIX_LENGTH && text.startsWith(prefix)) return true;
-
-  return payee
-    .split(/[\s.,&/-]+/)
-    .map(squeeze)
-    .some(
-      (word) =>
-        word.length >= MIN_WORD_LENGTH && !GENERIC_PAYEE_WORDS.has(word) && text.includes(word)
-    );
 }

@@ -80,7 +80,7 @@ These values need Firefly III or the whole file, so the blocks of the importer c
 
 File name: `<name>.user.js`
 
-Some banks and shops offer no usable export. A user script adds one to their website, where you are logged in yourself. It runs in a user script manager such as [Tampermonkey](https://www.tampermonkey.net), and passes the transactions on to the CSV Importer.
+Some banks and shops offer no usable export. A user script adds one to their website, where you are logged in yourself. It runs in a user script manager such as [Tampermonkey](https://www.tampermonkey.net), and passes the file on to the toolbox.
 
 > [!WARNING]
 > A user script sees everything on the websites it runs on. The Settings page lists these websites. Install only scripts you have read or whose author you trust. This also applies to new versions: the user script manager fetches them from the toolbox by itself, so protect the extensions directory accordingly.
@@ -88,7 +88,7 @@ Some banks and shops offer no usable export. A user script adds one to their web
 ### Install one
 
 1. Install the user script manager. Chrome may also need **Allow User Scripts** switched on in the details of the extension.
-2. Add the file to the extensions. It then appears on the Settings and CSV Importer pages.
+2. Add the file to the extensions. It then appears on the pages Settings, CSV Importer and Purchase Extender.
 3. Click its button there and confirm in the user script manager.
 
 `APP_URL` or `CORS_ORIGINS` has to contain the address you open the toolbox with. Otherwise the script can only save files. The toolbox delivers scripts without a login, because user script managers do not have one, so do not write passwords or other private data into a script.
@@ -103,10 +103,76 @@ When the toolbox delivers a script, it adds `@updateURL` and `@downloadURL`, and
 const TOOLBOX_URL = '';
 ```
 
-To pass a file on to the CSV Importer:
+To pass a file on to the toolbox:
 
-1. On the website, store the file with `GM_setValue` and open `${TOOLBOX_URL}/converter`.
-2. There, wait for the message `{ type: 'csv-importer-ready' }`. The importer sends it with `window.postMessage`.
-3. Answer with `{ type: 'csv-import', name: 'loans.csv', csv: '...' }`.
+1. On the website, store the file with `GM_setValue` and open the page of the toolbox.
+2. There, wait for its message. The page sends it with `window.postMessage`.
+3. Answer with the file.
 
-The importer assigns all columns if an [import profile](#import-profiles) recognizes the file, or if its columns are named like the fields of the importer (`type`, `date`, `amount`, `description`, `source_name`, `destination_name`, `external_id` and so on). The transactions are only shown. You start the import yourself.
+| Page | Path | Message of the page | Answer |
+|------|------|---------------------|--------|
+| CSV Importer | `/converter` | `{ type: 'csv-importer-ready' }` | `{ type: 'csv-import', name: 'loans.csv', csv: '...' }` |
+| Purchase Extender | `/purchases` | `{ type: 'purchase-extender-ready' }` | `{ type: 'purchases-import', name: 'purchases.json', purchases: '...' }` |
+
+`purchases` is the text of a [purchase file](#purchase-files).
+
+The CSV Importer assigns all columns if an [import profile](#import-profiles) recognizes the file, or if its columns are named like the fields of the importer (`type`, `date`, `amount`, `description`, `source_name`, `destination_name`, `external_id` and so on). The transactions are only shown. You start the import yourself.
+
+## Purchase files
+
+The [Purchase Extender](../README.md#purchase-extender) reads purchases of any payment service or shop from a JSON file, for example one written by a user script. These files are uploaded on its page and not installed.
+
+```json
+{
+  "format": "purchases",
+  "version": 1,
+  "provider": {
+    "name": "PayLater",
+    "keywords": ["paylater"],
+    "referencePattern": "(?<!\\d)\\d{13}(?!\\d)",
+    "paymentDates": "approximate"
+  },
+  "purchases": [
+    {
+      "id": "1000000000001",
+      "merchant": "Example Shop",
+      "date": "2030-01-31",
+      "total": 45.0,
+      "currency": "EUR",
+      "references": ["1000000000001"],
+      "items": [
+        { "name": "Blue lamp", "quantity": 2, "amount": 40.05 },
+        { "name": "Red chair", "amount": 30.0, "returned": true }
+      ],
+      "shipping": 4.95,
+      "returns": -30.0,
+      "payments": [
+        { "date": "2030-02-14", "amount": 22.5 },
+        { "date": "2030-03-14", "amount": 22.5, "open": true }
+      ],
+      "details": [{ "label": "Order", "value": "A-1" }]
+    }
+  ]
+}
+```
+
+### `provider`
+
+| Field | Description |
+|-------|-------------|
+| `name` | Shown to the user and used for the tag `Toolbox for FFIII: <name> Extender` |
+| `keywords` | A transaction belongs to the provider if its description, or the account on the other side, contains one of these texts |
+| `referencePattern` | Regular expression for payment references, if they have a fixed form. References are then also searched in the notes, and transactions with an unknown one are not matched by amount. |
+| `paymentDates` | `exact` (default): the bank books a payment up to 10 days after the listed date. With several options, the closest date wins. `approximate`: the dates differ by up to 14 days in both directions, so a payment is matched only if there is no other option. |
+| `listsRefunds` | `true` if refunds are listed as payments with a negative amount. Otherwise the shop of a refund is that of the only earlier payment with the same amount. |
+| `includeOwnAccount` | `true` if transactions of an own account in Firefly III named like the provider belong to it, too |
+
+### `purchases`
+
+Required are `id` (unique within the provider), `merchant`, `total` and `currency`. The more you know, the better the match:
+
+- `references`: texts that the bank statement contains for exactly this purchase, at least 6 characters long. This is the most reliable way.
+- `payments`: date and amount as they appear on the bank statement. `open` marks payments that are still due, `currency` is only needed if it differs from that of the purchase.
+- Without both, a transaction needs the same total, the name of the shop, and a date at most 3 days apart.
+
+All dates have the form `YYYY-MM-DD`. `amount` of an item is for all pieces together. `discount` and `returns` are negative. `details` are added to the notes as they are.

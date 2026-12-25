@@ -31,7 +31,7 @@ export const dateRangeSchema = z.object({
 });
 
 /**
- * Count/preview transactions schema (used by Amazon/PayPal count-transactions)
+ * Count/preview transactions schema (used by Amazon/purchases count-transactions)
  */
 const transactionFiltersSchema = z
   .object({
@@ -206,29 +206,22 @@ export const amazonApplySchema = z.object({
 });
 
 // =============================================================================
-// PayPal Schemas
+// Purchase Schemas
 // =============================================================================
 
 /**
- * PayPal upload-csv request body
+ * Purchase match request body
  */
-export const paypalUploadCsvSchema = z.object({
-  csvContent: z.string().min(1, 'CSV content is required'),
-});
-
-/**
- * PayPal match request body
- */
-export const paypalMatchSchema = z.object({
+export const purchaseMatchSchema = z.object({
   startDate: optionalDateString,
   endDate: optionalDateString,
   excludeProcessed: z.boolean().optional(),
 });
 
 /**
- * PayPal apply request body
+ * Purchase apply request body
  */
-export const paypalApplySchema = z.object({
+export const purchaseApplySchema = z.object({
   matches: z
     .array(
       z.object({
@@ -236,6 +229,7 @@ export const paypalApplySchema = z.object({
         journalId: z.string().min(1),
         newDescription: z.string().min(1).max(1024),
         newNotes: z.string().max(65535).optional(),
+        providers: z.array(z.string().min(1).max(50)).min(1),
       })
     )
     .min(1, 'At least one match is required'),
@@ -630,9 +624,8 @@ export type ConverterPrepareBody = z.infer<typeof converterPrepareSchema>;
 export type ExtensionUploadBody = z.infer<typeof extensionUploadSchema>;
 export type AmazonMatchBody = z.infer<typeof amazonMatchSchema>;
 export type AmazonApplyBody = z.infer<typeof amazonApplySchema>;
-export type PayPalUploadCsvBody = z.infer<typeof paypalUploadCsvSchema>;
-export type PayPalMatchBody = z.infer<typeof paypalMatchSchema>;
-export type PayPalApplyBody = z.infer<typeof paypalApplySchema>;
+export type PurchaseMatchBody = z.infer<typeof purchaseMatchSchema>;
+export type PurchaseApplyBody = z.infer<typeof purchaseApplySchema>;
 export type FinTSConnectBody = z.infer<typeof fintsConnectSchema>;
 export type FinTSFetchBody = z.infer<typeof fintsFetchSchema>;
 export type FinTSSubmitTanBody = z.infer<typeof fintsSubmitTanSchema>;

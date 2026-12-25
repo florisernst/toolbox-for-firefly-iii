@@ -25,10 +25,9 @@ export {
   amazonUploadJsonSchema,
   amazonMatchSchema,
   amazonApplySchema,
-  // PayPal schemas
-  paypalUploadCsvSchema,
-  paypalMatchSchema,
-  paypalApplySchema,
+  // Purchase schemas
+  purchaseMatchSchema,
+  purchaseApplySchema,
   // FinTS schemas
   fintsConnectSchema,
   fintsFetchSchema,
@@ -65,9 +64,8 @@ export type {
   ExtensionUploadBody,
   AmazonMatchBody,
   AmazonApplyBody,
-  PayPalUploadCsvBody,
-  PayPalMatchBody,
-  PayPalApplyBody,
+  PurchaseMatchBody,
+  PurchaseApplyBody,
   FinTSConnectBody,
   FinTSFetchBody,
   FinTSSubmitTanBody,

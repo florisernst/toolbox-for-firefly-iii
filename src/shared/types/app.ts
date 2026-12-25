@@ -366,29 +366,6 @@ export interface PayPalPayment {
   currency: string;
 }
 
-export interface PayPalConfidenceBreakdown {
-  /** Amount and date are those of a card or bank payment listed by PayPal */
-  paymentMatch: number;
-  transactionCodeMatch: number;
-  bankReferenceMatch: number;
-  amountMatch: number;
-  exactAmountBonus: number;
-  dateProximity: number;
-  nameMatch: number;
-}
-
-export interface PayPalMatchResult {
-  transactionId: string;
-  transaction: FireflyTransactionSplit;
-  /** PayPal transactions paid with this transaction; empty if there is no match */
-  matchedPayPalTransactions: PayPalTransaction[];
-  matchConfidence: number;
-  confidenceBreakdown?: PayPalConfidenceBreakdown;
-  suggestedDescription: string;
-  suggestedNotes: string;
-  matchMethod?: 'automatic' | 'manual';
-}
-
 // API Response Types
 export interface ValidationError {
   field: string;
