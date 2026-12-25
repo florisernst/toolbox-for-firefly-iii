@@ -43,6 +43,8 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* Mobile browsers include the area behind the address bar in 100vh */
+  height: 100dvh;
   overflow: hidden;
 }
 
