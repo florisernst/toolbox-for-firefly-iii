@@ -7,13 +7,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'path';
 import type { ExtensionInfo, ExtensionType, ImportProfile } from '../../shared/types/extensions.js';
 import { config } from '../config/index.js';
+import { parseUserScript } from '../utils/userScript.js';
 import { parseImportProfile } from './importProfiles.js';
 
 interface ExtensionKind {
   type: ExtensionType;
   suffix: string;
   /** Throws if the content cannot be used */
-  describe: (content: string) => Pick<ExtensionInfo, 'name' | 'description'>;
+  describe: (content: string) => Pick<ExtensionInfo, 'name' | 'description' | 'matches'>;
 }
 
 const KINDS: ExtensionKind[] = [
@@ -25,6 +26,7 @@ const KINDS: ExtensionKind[] = [
       return { name, description };
     },
   },
+  { type: 'userScript', suffix: '.user.js', describe: parseUserScript },
 ];
 
 // No separators and no leading dot, so that a file is always in the directory itself
@@ -64,6 +66,10 @@ export const getImportProfiles = (): Array<{ file: string; profile: ImportProfil
   readFiles('importProfile')
     .filter(({ info }) => !info.error)
     .map(({ info, content }) => ({ file: info.file, profile: parseImportProfile(content) }));
+
+/** Content of a user script, or undefined if there is no usable one with this name */
+export const getUserScript = (file: string): string | undefined =>
+  readFiles('userScript').find(({ info }) => info.file === file && !info.error)?.content;
 
 /** Add an extension or replace the one with the same file name */
 export function saveExtension(file: string, content: string): ExtensionInfo {

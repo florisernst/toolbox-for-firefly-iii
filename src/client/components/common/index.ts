@@ -34,3 +34,4 @@ export {
   PreviewRowSelectorDialog,
 };
 export { default as ExtensionsCard } from './ExtensionsCard.vue';
+export { default as UserScriptList } from './UserScriptList.vue';

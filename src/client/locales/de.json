@@ -224,6 +224,9 @@
     "ai": {
       "acknowledgmentRequired": "Bestätigung der Datenfreigabe erforderlich",
       "acknowledgmentMessage": "Diese Funktion verwendet einen externen KI-Anbieter ({provider}), der das Senden Ihrer Transaktionsdaten an Server von Drittanbietern erfordert. Bitte lesen und bestätigen Sie die Datenfreigaberichtlinie, bevor Sie KI-Funktionen verwenden."
+    },
+    "userScripts": {
+      "description": "Skripte für eine Erweiterung wie Tampermonkey. Sie ergänzen die Website einer Bank oder eines Shops um einen Export:"
     }
   },
   "settings": {
@@ -270,8 +273,11 @@
       "removed": "{name} wurde entfernt",
       "failed": "Die Erweiterung konnte nicht geändert werden",
       "types": {
-        "importProfile": "Importprofil"
-      }
+        "importProfile": "Importprofil",
+        "userScript": "Benutzerskript"
+      },
+      "install": "{name} im Browser installieren",
+      "runsOn": "Läuft auf {websites}"
     }
   },
   "app": {
@@ -623,6 +629,7 @@
       "imported": "{count} Transaktion(en) importiert",
       "skipped": "{count} schon in Firefly III, übersprungen",
       "profileLoaded": "Als „{name}“ erkannt, Spalten zugeordnet",
+      "fileReceived": "{name} vom Benutzerskript erhalten",
       "failed": "{count} Transaktion(en) fehlgeschlagen",
       "importDirectly": "Direkt importieren",
       "importInstructions": "Verwenden Sie den CSV-Importeur von Firefly III, um diese Datei hochzuladen. Wählen Sie die Rolle \"Firefly III CSV\".",

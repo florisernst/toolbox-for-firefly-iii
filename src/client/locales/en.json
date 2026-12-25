@@ -224,6 +224,9 @@
     "ai": {
       "acknowledgmentRequired": "Data Sharing Acknowledgment Required",
       "acknowledgmentMessage": "This feature uses an external AI provider ({provider}) which requires sending your transaction data to third-party servers. Please review and acknowledge the data sharing policy before using AI features."
+    },
+    "userScripts": {
+      "description": "Scripts for a user script manager such as Tampermonkey. They add an export to the website of a bank or shop:"
     }
   },
   "settings": {
@@ -270,8 +273,11 @@
       "removed": "{name} was removed",
       "failed": "The extension could not be changed",
       "types": {
-        "importProfile": "Import profile"
-      }
+        "importProfile": "Import profile",
+        "userScript": "User script"
+      },
+      "install": "Install {name} in the browser",
+      "runsOn": "Runs on {websites}"
     }
   },
   "app": {
@@ -623,6 +629,7 @@
       "imported": "{count} transaction(s) imported",
       "skipped": "{count} already in Firefly III, skipped",
       "profileLoaded": "Recognized as \"{name}\", columns assigned",
+      "fileReceived": "{name} received from the user script",
       "failed": "{count} transaction(s) failed",
       "importDirectly": "Import Directly",
       "importInstructions": "Use Firefly III's CSV importer to upload this file. Select the \"Firefly III CSV\" role.",

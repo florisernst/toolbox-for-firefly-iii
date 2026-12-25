@@ -12,11 +12,13 @@ import transactionsRoutes from './transactions.js';
 import converterRoutes from './converter.js';
 import fintsRoutes from './fints.js';
 import extensionsRoutes from './extensions.js';
+import userScriptsRoutes from './userScripts.js';
 
 const router = Router();
 
 // Public routes (no auth required)
 router.use('/auth', authRoutes);
+router.use('/user-scripts', userScriptsRoutes);
 
 // Semi-public routes (auth status info is available without auth)
 router.use('/', statusRoutes);

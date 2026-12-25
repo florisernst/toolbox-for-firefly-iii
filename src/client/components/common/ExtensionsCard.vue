@@ -24,9 +24,22 @@
             <span v-else>{{
               extension.description || t(`settings.extensions.types.${extension.type}`)
             }}</span>
+            <div v-if="extension.matches">
+              {{ t('settings.extensions.runsOn', { websites: extension.matches.join(', ') }) }}
+            </div>
           </template>
-          <template v-if="canUpload" #append>
+          <template #append>
             <v-btn
+              v-if="extension.type === 'userScript' && !extension.error"
+              icon="mdi-download"
+              size="small"
+              variant="text"
+              :href="userScriptUrl(extension)"
+              target="_blank"
+              :aria-label="t('settings.extensions.install', { name: extension.name })"
+            />
+            <v-btn
+              v-if="canUpload"
               icon="mdi-delete"
               size="small"
               variant="text"
@@ -55,7 +68,7 @@
       <input
         ref="fileInput"
         type="file"
-        accept=".json"
+        accept=".json,.js"
         style="display: none"
         @change="onFileSelected"
       />
@@ -69,6 +82,7 @@ import { useI18n } from 'vue-i18n';
 import type { ExtensionInfo, ExtensionList } from '@shared/types/extensions';
 import { useSnackbar } from '../../composables';
 import api from '../../services/api';
+import { userScriptUrl } from '../../utils/userScriptUrl';
 
 const { t } = useI18n();
 const { showSnackbar } = useSnackbar();
@@ -122,3 +136,13 @@ const removeExtension = ({ file, name }: ExtensionInfo): Promise<void> =>
 
 onMounted(() => loadExtensions().catch(() => undefined));
 </script>
+
+<style scoped>
+/* Show the websites of a user script completely */
+:deep(.v-list-item-subtitle) {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

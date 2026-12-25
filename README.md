@@ -93,6 +93,10 @@ With **Skip duplicates** switched on, transactions whose external ID and amount 
 
 With an **import profile**, the importer recognizes the file of a bank by itself, checks it and assigns all columns. Profiles are [extensions](docs/extensions.md): files you add to the server, without changing the toolbox.
 
+For banks without a usable export, a **user script** can add one to their website and pass the transactions on to the importer. User scripts are [extensions](docs/extensions.md#user-scripts), too.
+
+Files whose columns are named like the fields of the importer (`type`, `date`, `amount`, ...) are mapped automatically.
+
 ### FinTS Importer
 
 Direct import for German banks via FinTS/HBCI. Supports TAN procedures (mobile/push). Requires [FinTS product registration](https://www.fints.org/de/hersteller/produktregistrierung).

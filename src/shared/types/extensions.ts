@@ -1,7 +1,7 @@
 import type { ConverterConfig } from './converter.js';
 
 /** Files that add support for a bank or shop without changing the toolbox */
-export type ExtensionType = 'importProfile';
+export type ExtensionType = 'importProfile' | 'userScript';
 
 export interface ExtensionInfo {
   /** File name in the extensions directory */
@@ -9,6 +9,8 @@ export interface ExtensionInfo {
   type: ExtensionType;
   name: string;
   description?: string;
+  /** Websites that a user script runs on */
+  matches?: string[];
   /** Why the file cannot be used */
   error?: string;
 }

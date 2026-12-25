@@ -119,6 +119,7 @@
                       }}
                     </div>
                   </div>
+                  <UserScriptList class="mt-3" />
                 </v-card-text>
               </v-card>
             </v-col>
@@ -837,11 +838,13 @@ import {
   EmptyState,
   LazyPreviewTable,
   PreviewRowSelectorDialog,
+  UserScriptList,
 } from '../components/common';
 import { SwimlaneCard } from '../components/converter';
 import { useConverter, type ImportResult } from '../composables/useConverter';
 import api from '../services/api';
 import { saveBlobWithDialog, validateFileSize } from '../utils';
+import { useUserScriptImport } from '../composables/useUserScriptImport';
 import type { ImportProfileInfo } from '@shared/types/extensions';
 import { FIREFLY_COLUMNS } from '@shared/types/converter';
 
@@ -1064,6 +1067,16 @@ async function onFileUpload(file: File | File[] | null) {
   if (await loadWithProfile(f)) return;
   await converter.parseCSV(f);
 }
+
+// A user script on the website of a bank passed its file on
+useUserScriptImport(async (file) => {
+  onReset();
+  uploadFile.value = [file];
+  await onFileUpload(file);
+  if (converter.error.value) return;
+  successMessage.value = t('views.converter.fileReceived', { name: file.name });
+  showSuccess.value = true;
+});
 
 async function findProfile(content: string): Promise<ImportProfileInfo | undefined> {
   try {

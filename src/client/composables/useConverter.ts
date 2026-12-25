@@ -16,6 +16,9 @@ import type {
 import {
   createDefaultConfig,
   createSwimlane,
+  FIREFLY_COLUMNS,
+  createBlock,
+  type ColumnBlock,
   VALID_TRANSACTION_TYPES,
 } from '@shared/types/converter';
 import { validateFileSize } from '../utils';
@@ -200,6 +203,7 @@ export function useConverter(): ConverterState & ConverterActions {
         rawContent: text,
       };
       previewRowIndex.value = 0;
+      assignFireflyColumns(headers);
 
       // Update config with detected settings
       config.value.csvOptions.delimiter = delimiter;
@@ -258,6 +262,24 @@ export function useConverter(): ConverterState & ConverterActions {
     result.push(current.trim());
 
     return result;
+  }
+
+  /**
+   * Files made for Firefly III name their columns like its fields, so they need no mapping.
+   * An existing mapping is kept.
+   */
+  function assignFireflyColumns(headers: string[]): void {
+    const isMapped = config.value.swimlanes.some(({ blocks }) =>
+      blocks.some((block) => block.type !== 'column' || block.sourceColumn)
+    );
+    const required = FIREFLY_COLUMNS.filter((column) => column.required);
+    if (isMapped || !required.every(({ id }) => headers.includes(id))) return;
+    config.value.swimlanes = FIREFLY_COLUMNS.filter(({ id }) => headers.includes(id)).map(
+      ({ id }) => ({
+        ...createSwimlane(id),
+        blocks: [{ ...(createBlock('column') as ColumnBlock), sourceColumn: id }],
+      })
+    );
   }
 
   /**

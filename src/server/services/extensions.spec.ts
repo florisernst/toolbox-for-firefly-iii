@@ -3,7 +3,13 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config } from '../config/index.js';
-import { deleteExtension, getImportProfiles, listExtensions, saveExtension } from './extensions.js';
+import {
+  deleteExtension,
+  getImportProfiles,
+  getUserScript,
+  listExtensions,
+  saveExtension,
+} from './extensions.js';
 
 const PROFILE = JSON.stringify({
   name: 'Example',
@@ -43,6 +49,26 @@ describe('extensions', () => {
       ['example.profile.json', false],
     ]);
     expect(getImportProfiles().map(({ file }) => file)).toEqual(['example.profile.json']);
+  });
+
+  it('delivers only usable user scripts', () => {
+    const script = `// ==UserScript==
+// @name Example
+// @version 1
+// @match https://bank.example.com/*
+// ==/UserScript==`;
+    expect(saveExtension('example.user.js', script)).toEqual({
+      file: 'example.user.js',
+      type: 'userScript',
+      name: 'Example',
+      matches: ['https://bank.example.com/*'],
+    });
+    saveExtension('example.profile.json', PROFILE);
+    writeFileSync(path.join(config.extensionsDir, 'broken.user.js'), 'x');
+    expect(getUserScript('example.user.js')).toBe(script);
+    expect(getUserScript('broken.user.js')).toBeUndefined();
+    expect(getUserScript('example.profile.json')).toBeUndefined();
+    expect(getUserScript('../extensions/example.user.js')).toBeUndefined();
   });
 
   it('refuses other files and paths outside of the directory', () => {
