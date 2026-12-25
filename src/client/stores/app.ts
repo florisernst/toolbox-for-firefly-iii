@@ -224,7 +224,6 @@ export const useAppStore = defineStore(
         'darkMode',
         'locale',
         'requestTimeoutSeconds',
-        'navigationDrawer',
         'navigationRail',
         'aiDataSharingAcknowledged',
       ],
