@@ -89,6 +89,8 @@ Only German exports are supported. Choose all transactions ("Alle Transaktionen"
 
 Generic CSV import tool with visual column mapping, data transformation rules, and preview. Configurations can be saved for reuse.
 
+With **Skip duplicates** switched on, transactions whose external ID and amount are in Firefly III already are left out, no matter how they were imported.
+
 ### FinTS Importer
 
 Direct import for German banks via FinTS/HBCI. Supports TAN procedures (mobile/push). Requires [FinTS product registration](https://www.fints.org/de/hersteller/produktregistrierung).

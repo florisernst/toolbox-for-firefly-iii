@@ -607,6 +607,7 @@
       "confirmImportText": "Sie sind dabei, {count} Transaktion(en) in Firefly III zu importieren. Diese Aktion kann nicht rückgängig gemacht werden.",
       "progressText": "Importiere Transaktion {current} von {total}...",
       "imported": "{count} Transaktion(en) importiert",
+      "skipped": "{count} schon in Firefly III, übersprungen",
       "failed": "{count} Transaktion(en) fehlgeschlagen",
       "importDirectly": "Direkt importieren",
       "importInstructions": "Verwenden Sie den CSV-Importeur von Firefly III, um diese Datei hochzuladen. Wählen Sie die Rolle \"Firefly III CSV\".",

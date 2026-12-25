@@ -853,6 +853,10 @@
               <v-icon start>mdi-check</v-icon>
               {{ t('views.fints.imported', { count: importResults?.successful || 0 }) }}
             </v-chip>
+            <v-chip v-if="importResults?.skipped" color="info" variant="tonal">
+              <v-icon start>mdi-debug-step-over</v-icon>
+              {{ t('views.converter.skipped', { count: importResults.skipped }) }}
+            </v-chip>
             <v-chip v-if="importResults?.failed" color="error" variant="tonal">
               <v-icon start>mdi-close</v-icon>
               {{ t('views.fints.failed', { count: importResults.failed }) }}
@@ -916,6 +920,7 @@ import {
 } from '../components';
 import { SwimlaneCard } from '../components/converter';
 import { useProgress, useConverter, useSnackbar } from '../composables';
+import type { ImportResult } from '../composables/useConverter';
 import { sanitizeFilenamePart, saveBlobWithDialog } from '../utils';
 
 type KnownBank = FinTSBankInfo;
@@ -1036,7 +1041,7 @@ const lineEndingOptions = computed(() => [
 const importValidation = ref<ImportValidation | null>(null);
 const showImportDialog = ref(false);
 const showImportResultsDialog = ref(false);
-const importResults = ref<{ successful: number; failed: number; errors: string[] } | null>(null);
+const importResults = ref<ImportResult | null>(null);
 
 // Progress
 const progress = useProgress('Initializing...');

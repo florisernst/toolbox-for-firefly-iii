@@ -769,6 +769,10 @@
               <v-icon start>mdi-check</v-icon>
               {{ t('views.converter.imported', { count: importResults?.successful || 0 }) }}
             </v-chip>
+            <v-chip v-if="importResults?.skipped" color="info" variant="tonal">
+              <v-icon start>mdi-debug-step-over</v-icon>
+              {{ t('views.converter.skipped', { count: importResults.skipped }) }}
+            </v-chip>
             <v-chip v-if="importResults?.failed" color="error" variant="tonal">
               <v-icon start>mdi-alert</v-icon>
               {{ t('views.converter.failed', { count: importResults.failed }) }}
@@ -835,7 +839,7 @@ import {
   PreviewRowSelectorDialog,
 } from '../components/common';
 import { SwimlaneCard } from '../components/converter';
-import { useConverter } from '../composables/useConverter';
+import { useConverter, type ImportResult } from '../composables/useConverter';
 import { saveBlobWithDialog } from '../utils';
 import { FIREFLY_COLUMNS } from '@shared/types/converter';
 
@@ -883,7 +887,7 @@ const showHelpDialog = ref(false);
 const showPreviewRowDialog = ref(false);
 const showImportDialog = ref(false);
 const showImportResultsDialog = ref(false);
-const importResults = ref<{ successful: number; failed: number; errors: string[] } | null>(null);
+const importResults = ref<ImportResult | null>(null);
 
 // Watch for errors
 watch(
