@@ -188,6 +188,13 @@ export interface AmazonOrderItem {
   itemUrl: string;
 }
 
+/** A payment or refund listed for an order; refunds have a negative amount */
+export interface AmazonOrderTransaction {
+  date: string;
+  amount: number;
+  currency: string;
+}
+
 export interface AmazonOrder {
   orderId: string;
   orderDate: string;
@@ -198,9 +205,17 @@ export interface AmazonOrder {
   detailsUrl: string;
   promotions: AmazonOrderPromotion[];
   totalSavings: number;
+  /** Amount actually charged, if it differs from the total (exporter 1.4.0 and later) */
+  chargedAmount?: number;
+  /** Part of the order paid from the gift card balance */
+  giftCardAmount?: number;
+  /** Only present if the order was exported with transaction details */
+  transactions?: AmazonOrderTransaction[];
 }
 
 export interface ConfidenceBreakdown {
+  /** The amount and date are those of a payment Amazon lists for the order */
+  chargeMatch: number;
   orderIdMatch: number;
   amountMatch: number;
   exactAmountBonus: number;
@@ -211,7 +226,8 @@ export interface ConfidenceBreakdown {
 export interface AmazonMatchResult {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedOrder: AmazonOrder | null;
+  /** Orders paid with this transaction; empty if there is no match */
+  matchedOrders: AmazonOrder[];
   matchConfidence: number;
   confidenceBreakdown?: ConfidenceBreakdown;
   suggestedDescription: string;
@@ -338,9 +354,21 @@ export interface PayPalTransaction {
   rejectionCode: string; // Ablehnungscode
   fastlaneCheckoutTransaction: string; // Fastlane-Checkout-Transaktion
   rewardPoints: string; // Prämienpunkte
+
+  /** Card and bank payments for this transaction, taken from their own rows in the export */
+  payments?: PayPalPayment[];
+}
+
+/** Money charged to the linked card or bank account; refunds have a negative amount */
+export interface PayPalPayment {
+  date: string; // YYYY-MM-DD
+  amount: number;
+  currency: string;
 }
 
 export interface PayPalConfidenceBreakdown {
+  /** Amount and date are those of a card or bank payment listed by PayPal */
+  paymentMatch: number;
   transactionCodeMatch: number;
   bankReferenceMatch: number;
   amountMatch: number;
@@ -352,7 +380,8 @@ export interface PayPalConfidenceBreakdown {
 export interface PayPalMatchResult {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedPayPalTransaction: PayPalTransaction | null;
+  /** PayPal transactions paid with this transaction; empty if there is no match */
+  matchedPayPalTransactions: PayPalTransaction[];
   matchConfidence: number;
   confidenceBreakdown?: PayPalConfidenceBreakdown;
   suggestedDescription: string;

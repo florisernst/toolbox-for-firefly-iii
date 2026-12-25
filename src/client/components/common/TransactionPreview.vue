@@ -189,7 +189,8 @@ function getAmountClass(transaction: FireflyTransactionSplit): string {
 .transaction-preview-card {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  /* Let the page scroll on small screens instead of squeezing the list */
+  min-height: 320px;
   flex: 1;
 }
 

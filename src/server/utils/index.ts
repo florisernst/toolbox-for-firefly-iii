@@ -2,6 +2,10 @@ export { createLogger, logger, loggers, type Logger, type LogLevel } from './log
 
 export { parseAmount, formatAmount, type NumberFormatConfig } from './amountParser.js';
 
+export { appendNotes } from './notes.js';
+
+export { daysBetween, getSignedCents, toCents } from './matching.js';
+
 export { parseJsonAsync } from './asyncJson.js';
 
 export {

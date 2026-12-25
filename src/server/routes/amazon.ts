@@ -263,7 +263,7 @@ router.post(
       excludeProcessed
     );
 
-    const matchedCount = matches.filter((m) => m.matchedOrder).length;
+    const matchedCount = matches.filter((m) => m.matchedOrders.length > 0).length;
     logger.info(`Matched ${matchedCount}/${matches.length} transactions with orders`);
 
     res.json({

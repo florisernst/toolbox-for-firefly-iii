@@ -43,10 +43,10 @@
               rounded="lg"
               variant="outlined"
               class="manual-match-item"
-              :class="{ 'manual-match-item--selected': selectedSourceId === item.id }"
+              :class="{ 'manual-match-item--selected': selectedSourceIds.includes(item.id) }"
               role="button"
               tabindex="0"
-              :aria-selected="selectedSourceId === item.id"
+              :aria-selected="selectedSourceIds.includes(item.id)"
               :aria-label="item.title"
               @click="$emit('select-source', item.id)"
               @keydown.enter.prevent="$emit('select-source', item.id)"
@@ -208,14 +208,24 @@
         <v-card-text class="manual-match-action-body">
           <div class="manual-match-selection">
             <div class="manual-match-selection-card">
-              <div class="text-body-2 font-weight-medium">
-                {{ selectedSourceItem?.title || sourceTitle }}
+              <div v-if="selectedSourceItems.length === 0" class="text-body-2 font-weight-medium">
+                {{ sourceTitle }}
               </div>
               <div
-                v-if="selectedSourceItem?.subtitle"
-                class="text-body-2 text-medium-emphasis mt-1"
+                v-for="(item, index) in selectedSourceItems"
+                :key="item.id"
+                :class="{ 'mt-3': index > 0 }"
               >
-                {{ selectedSourceItem.subtitle }}
+                <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
+                <div v-if="item.subtitle" class="text-body-2 text-medium-emphasis mt-1">
+                  {{ item.subtitle }}
+                </div>
+              </div>
+              <div
+                v-if="selectedSourceItems.length > 1 && selectedSourceTotal"
+                class="text-body-2 font-weight-medium mt-3"
+              >
+                {{ t('common.manualMatching.selectedTotal', { amount: selectedSourceTotal }) }}
               </div>
             </div>
 
@@ -273,6 +283,7 @@
             :key="assignment.id"
             rounded="lg"
             variant="outlined"
+            class="flex-shrink-0"
           >
             <v-card-text class="d-flex justify-space-between align-center flex-wrap ga-3">
               <div class="manual-match-assignment-copy">
@@ -343,7 +354,9 @@ const props = defineProps<{
   sourceEmptyTitle: string;
   sourceEmptySubtitle?: string;
   sourceItems: ManualMatchBoardItem[];
-  selectedSourceId: string | null;
+  selectedSourceIds: string[];
+  /** Formatted sum, shown when several sources are selected */
+  selectedSourceTotal?: string;
   transactionTitle: string;
   transactionEmptyTitle: string;
   transactionEmptySubtitle?: string;
@@ -403,8 +416,8 @@ const filteredTransactionItems = computed(() => {
   return props.transactionItems.filter((item) => itemMatchesSearch(item, query));
 });
 
-const selectedSourceItem = computed(
-  () => props.sourceItems.find((item) => item.id === props.selectedSourceId) ?? null
+const selectedSourceItems = computed(() =>
+  props.sourceItems.filter((item) => props.selectedSourceIds.includes(item.id))
 );
 const selectedTransactionItem = computed(
   () => props.transactionItems.find((item) => item.id === props.selectedTransactionId) ?? null
@@ -573,9 +586,9 @@ function formatCount(filtered: number, total: number, query: string): string {
 }
 
 .manual-match-assignments-card {
-  flex: 0 0 188px;
+  flex: 0 0 auto;
   min-height: 188px;
-  max-height: 188px;
+  max-height: max(188px, 35%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -602,7 +615,21 @@ function formatCount(filtered: number, total: number, query: string): string {
   padding-right: 4px;
 }
 
+/* Without room for three columns, the page scrolls instead of squeezing everything into view */
 @media (max-width: 1260px) {
+  .manual-match-board {
+    flex: none;
+    overflow: visible;
+  }
+
+  .manual-match-column {
+    max-height: 60vh;
+  }
+
+  .manual-match-assignments-card {
+    max-height: none;
+  }
+
   .manual-match-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -615,6 +642,22 @@ function formatCount(filtered: number, total: number, query: string): string {
 @media (max-width: 960px) {
   .manual-match-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .manual-match-header {
+    flex-wrap: wrap;
+  }
+
+  .manual-match-header-title {
+    flex: 1;
+  }
+
+  .manual-match-header-search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 </style>

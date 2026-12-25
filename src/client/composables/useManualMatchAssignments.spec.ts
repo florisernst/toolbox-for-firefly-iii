@@ -14,7 +14,7 @@ interface TestMatchResult {
   suggestedDescription: string;
   suggestedNotes: string;
   matchConfidence: number;
-  source: TestSourceItem | null;
+  sources: TestSourceItem[];
   matchMethod: 'automatic' | 'manual';
 }
 
@@ -101,23 +101,23 @@ function createResult(args: {
     suggestedDescription: source ? `${args.description} -> ${source.label}` : args.description,
     suggestedNotes: source ? `notes:${source.label}` : '',
     matchConfidence: args.confidence,
-    source,
+    sources: source ? [source] : [],
     matchMethod: args.matchMethod ?? 'automatic',
   };
 }
 
 const adapter: ManualMatchAdapter<TestSourceItem, TestMatchResult> = {
   getSourceId: (source) => source.id,
-  getMatchedSource: (result) => result.source,
-  isMatched: (result) => result.source !== null,
+  getMatchedSources: (result) => result.sources,
+  isMatched: (result) => result.sources.length > 0,
   isManualMatch: (result) => result.matchMethod === 'manual',
-  createManualResult: ({ transactionId, transaction, source }) => ({
+  createManualResult: ({ transactionId, transaction, sources }) => ({
     transactionId,
     transaction,
-    suggestedDescription: `manual:${source.label}`,
-    suggestedNotes: `notes:${source.label}`,
+    suggestedDescription: `manual:${sources.map((source) => source.label).join(' + ')}`,
+    suggestedNotes: `notes:${sources.map((source) => source.label).join(' + ')}`,
     matchConfidence: 1,
-    source,
+    sources,
     matchMethod: 'manual',
   }),
   createUnmatchedResult: ({ transactionId, transaction }) => ({
@@ -126,13 +126,13 @@ const adapter: ManualMatchAdapter<TestSourceItem, TestMatchResult> = {
     suggestedDescription: transaction.description,
     suggestedNotes: '',
     matchConfidence: 0,
-    source: null,
+    sources: [],
     matchMethod: 'automatic',
   }),
 };
 
 describe('useManualMatchAssignments', () => {
-  function setup() {
+  function setup(allowMultipleSources = false) {
     const sourceItems = ref<TestSourceItem[]>([
       { id: 'source-1', label: 'Order 1' },
       { id: 'source-2', label: 'Order 2' },
@@ -165,6 +165,7 @@ describe('useManualMatchAssignments', () => {
       customDescriptions,
       customNotes,
       adapter,
+      allowMultipleSources,
     });
 
     return { sourceItems, matchResults, customDescriptions, customNotes, state };
@@ -193,7 +194,7 @@ describe('useManualMatchAssignments', () => {
     expect(state.canCreateManualMatch.value).toBe(true);
     expect(state.createManualMatch()).toBe('txn-b');
 
-    expect(state.selectedSourceId.value).toBeNull();
+    expect(state.selectedSourceIds.value).toEqual([]);
     expect(state.selectedTransactionId.value).toBeNull();
     expect(state.manualMatches.value.map((item) => item.transactionId)).toEqual(['txn-b']);
     expect(customDescriptions['txn-b']).toBe('manual:Order 2');
@@ -204,6 +205,39 @@ describe('useManualMatchAssignments', () => {
       'txn-a',
     ]);
     expect(state.unmatchedSourceItems.value.map((item) => item.id)).toEqual(['source-3']);
+  });
+
+  it('replaces the selected source unless several are allowed', () => {
+    const { state } = setup();
+
+    state.selectSource('source-2');
+    state.selectSource('source-3');
+    expect(state.selectedSourceIds.value).toEqual(['source-3']);
+
+    state.selectSource('source-3');
+    expect(state.selectedSourceIds.value).toEqual([]);
+  });
+
+  it('assigns several sources to one transaction', () => {
+    const { state, customDescriptions } = setup(true);
+
+    state.selectSource('source-2');
+    state.selectSource('source-3');
+    state.selectTransaction('txn-a');
+    expect(state.createManualMatch()).toBe('txn-a');
+
+    expect(customDescriptions['txn-a']).toBe('manual:Order 2 + Order 3');
+    expect(state.unmatchedSourceItems.value).toEqual([]);
+
+    state.markApplied(['txn-a']);
+    expect([...state.appliedSourceIdSet.value]).toEqual(['source-2', 'source-3']);
+
+    state.removeManualMatch('txn-a');
+    state.resetAll();
+    expect(state.unmatchedSourceItems.value.map((item) => item.id)).toEqual([
+      'source-2',
+      'source-3',
+    ]);
   });
 
   it('removes a manual match and restores the transaction to the unmatched pool', () => {

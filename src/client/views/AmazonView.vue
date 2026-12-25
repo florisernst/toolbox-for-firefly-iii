@@ -197,7 +197,7 @@
             <v-card-text>
               <div class="d-flex align-start">
                 <v-checkbox
-                  v-if="result.matchedOrder"
+                  v-if="result.matchedOrders.length > 0"
                   :model-value="selection.isSelected(result.transactionId)"
                   hide-details
                   class="mr-4 mt-0"
@@ -225,12 +225,12 @@
                         }}
                       </div>
                       <ConfidenceBreakdown
-                        v-if="result.matchedOrder && result.confidenceBreakdown"
+                        v-if="result.matchedOrders.length > 0 && result.confidenceBreakdown"
                         :score="result.matchConfidence"
                         :items="getAmazonBreakdownItems(result.confidenceBreakdown)"
                       />
                       <ConfidenceChip
-                        v-else-if="result.matchedOrder"
+                        v-else-if="result.matchedOrders.length > 0"
                         :score="result.matchConfidence"
                       />
                       <v-chip v-else size="small" color="grey" variant="outlined">
@@ -239,7 +239,7 @@
                     </div>
                   </div>
 
-                  <template v-if="result.matchedOrder">
+                  <template v-if="result.matchedOrders.length > 0">
                     <v-divider class="my-3" />
 
                     <v-alert
@@ -250,7 +250,9 @@
                       icon="mdi-link-variant"
                     >
                       <strong>{{ t('views.amazon.matchedOrder') }}</strong>
-                      <span class="ml-2">{{ result.matchedOrder.orderId }}</span>
+                      <span class="ml-2">{{
+                        result.matchedOrders.map((order) => order.orderId).join(', ')
+                      }}</span>
                       <v-chip
                         v-if="result.matchMethod === 'manual'"
                         size="x-small"
@@ -265,7 +267,7 @@
                     <div class="text-subtitle-2 mb-2">{{ t('views.amazon.orderItems') }}</div>
                     <v-list density="compact" class="bg-transparent">
                       <v-list-item
-                        v-for="(item, idx) in result.matchedOrder.items"
+                        v-for="(item, idx) in result.matchedOrders.flatMap((order) => order.items)"
                         :key="idx"
                         class="px-0"
                       >
@@ -317,7 +319,8 @@
             :source-empty-title="t('views.amazon.unmatchedSourceEmptyTitle')"
             :source-empty-subtitle="t('views.amazon.unmatchedSourceEmptySubtitle')"
             :source-items="amazonManualSourceItems"
-            :selected-source-id="manualMatching.selectedSourceId.value"
+            :selected-source-ids="manualMatching.selectedSourceIds.value"
+            :selected-source-total="amazonSelectedTotal"
             :transaction-title="t('common.manualMatching.fireflyTransactionsTitle')"
             :transaction-empty-title="t('common.manualMatching.fireflyTransactionsEmptyTitle')"
             :transaction-empty-subtitle="
@@ -446,9 +449,11 @@ const customNotes = reactive<Record<string, string>>({});
 const progress = useProgress('Initializing...');
 const selection = useSelection<string>();
 
-const matchedResults = computed(() => matchResults.value.filter((result) => result.matchedOrder));
+const matchedResults = computed(() =>
+  matchResults.value.filter((result) => result.matchedOrders.length > 0)
+);
 const unmatchedResults = computed(() =>
-  matchResults.value.filter((result) => !result.matchedOrder)
+  matchResults.value.filter((result) => result.matchedOrders.length === 0)
 );
 const matchedCount = computed(() => matchedResults.value.length);
 const unmatchedCount = computed(() => unmatchedResults.value.length);
@@ -458,16 +463,17 @@ const manualMatching = useManualMatchAssignments<AmazonOrder, AmazonMatchResult>
   matchResults,
   customDescriptions,
   customNotes,
+  allowMultipleSources: true,
   adapter: {
     getSourceId: getAmazonOrderIdentity,
-    getMatchedSource: (result) => result.matchedOrder,
-    isMatched: (result) => !!result.matchedOrder,
+    getMatchedSources: (result) => result.matchedOrders,
+    isMatched: (result) => result.matchedOrders.length > 0,
     isManualMatch: (result) => result.matchMethod === 'manual',
-    createManualResult: ({ transactionId, transaction, source }) =>
+    createManualResult: ({ transactionId, transaction, sources }) =>
       createAmazonMatchResult({
         transactionId,
         transaction,
-        matchedOrder: source,
+        matchedOrders: sources,
         matchConfidence: MANUAL_MATCH_CONFIDENCE,
         matchMethod: 'manual',
       }),
@@ -509,6 +515,16 @@ const amazonManualSourceItems = computed<ManualMatchBoardItem[]>(() =>
   })
 );
 
+const amazonSelectedTotal = computed(() => {
+  const orders = manualMatching.selectedSources.value;
+  if (orders.length === 0) return undefined;
+
+  return formatCurrency(
+    orders.reduce((sum, order) => sum + order.totalAmount, 0),
+    orders[0].currency
+  );
+});
+
 const amazonManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
   manualMatching.unmatchedTransactions.value.map((result) => {
     const split = result.transaction;
@@ -527,8 +543,8 @@ const amazonManualTransactionItems = computed<ManualMatchBoardItem[]>(() =>
 const amazonManualAssignments = computed<ManualMatchBoardAssignment[]>(() =>
   manualMatching.manualMatches.value.map((result) => ({
     id: result.transactionId,
-    sourceTitle: result.matchedOrder?.orderId || '',
-    sourceSubtitle: result.matchedOrder ? formatDate(result.matchedOrder.orderDate) : '',
+    sourceTitle: result.matchedOrders.map((order) => order.orderId).join(', '),
+    sourceSubtitle: result.matchedOrders.map((order) => formatDate(order.orderDate)).join(', '),
     transactionTitle: result.transaction.description,
     transactionSubtitle: formatDate(result.transaction.date),
   }))
@@ -732,7 +748,7 @@ function handleStreamEvent(
       const result = event.data as AmazonMatchResult;
       if (result && result.transactionId) {
         matchResults.value.push(result);
-        if (result.matchedOrder) {
+        if (result.matchedOrders.length > 0) {
           customDescriptions[result.transactionId] = result.suggestedDescription || '';
           customNotes[result.transactionId] = result.suggestedNotes || '';
         }
@@ -827,7 +843,9 @@ async function applySelected() {
 
   try {
     const matches = matchResults.value
-      .filter((result) => selection.isSelected(result.transactionId) && result.matchedOrder)
+      .filter(
+        (result) => selection.isSelected(result.transactionId) && result.matchedOrders.length > 0
+      )
       .map((result) => ({
         transactionId: result.transactionId,
         journalId: result.transaction.transaction_journal_id,
@@ -867,6 +885,7 @@ async function applySelected() {
 
 function getAmazonBreakdownItems(breakdown: AmazonConfidenceBreakdown): BreakdownItem[] {
   return [
+    { label: t('views.amazon.breakdown.chargeMatch'), value: breakdown.chargeMatch, max: 0.3 },
     { label: t('views.amazon.breakdown.orderIdMatch'), value: breakdown.orderIdMatch, max: 0.7 },
     { label: t('common.labels.amountMatch'), value: breakdown.amountMatch, max: 0.25 },
     { label: t('common.labels.exactAmountBonus'), value: breakdown.exactAmountBonus, max: 0.2 },
@@ -961,5 +980,13 @@ function getAmazonBreakdownItems(breakdown: AmazonConfidenceBreakdown): Breakdow
   height: 100%;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Same breakpoint as in ManualMatchBoard */
+@media (max-width: 1260px) {
+  .manual-match-step {
+    height: auto;
+    overflow: visible;
+  }
 }
 </style>

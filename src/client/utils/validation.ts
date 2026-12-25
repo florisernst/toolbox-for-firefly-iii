@@ -359,6 +359,7 @@ export type ValidatedTagSuggestion = z.infer<typeof TagSuggestionSchema>;
  * Amazon confidence breakdown
  */
 export const AmazonConfidenceBreakdownSchema = z.object({
+  chargeMatch: z.number(),
   orderIdMatch: z.number(),
   amountMatch: z.number(),
   exactAmountBonus: z.number(),
@@ -396,6 +397,11 @@ export const AmazonOrderSchema = z.object({
     })
   ),
   totalSavings: z.number(),
+  chargedAmount: z.number().optional(),
+  giftCardAmount: z.number().optional(),
+  transactions: z
+    .array(z.object({ date: z.string(), amount: z.number(), currency: z.string() }))
+    .optional(),
 });
 
 /**
@@ -404,7 +410,7 @@ export const AmazonOrderSchema = z.object({
 export const AmazonMatchResultSchema = z.object({
   transactionId: z.string(),
   transaction: FireflyTransactionSplitSchema,
-  matchedOrder: AmazonOrderSchema.nullable(),
+  matchedOrders: z.array(AmazonOrderSchema),
   matchConfidence: z.number(),
   confidenceBreakdown: AmazonConfidenceBreakdownSchema.optional(),
   suggestedDescription: z.string(),
@@ -418,6 +424,7 @@ export type ValidatedAmazonMatchResult = z.infer<typeof AmazonMatchResultSchema>
  * PayPal confidence breakdown
  */
 export const PayPalConfidenceBreakdownSchema = z.object({
+  paymentMatch: z.number(),
   transactionCodeMatch: z.number(),
   bankReferenceMatch: z.number(),
   amountMatch: z.number(),
@@ -453,7 +460,7 @@ export const PayPalTransactionSchema = z
 export const PayPalMatchResultSchema = z.object({
   transactionId: z.string(),
   transaction: FireflyTransactionSplitSchema,
-  matchedPayPalTransaction: PayPalTransactionSchema.nullable(),
+  matchedPayPalTransactions: z.array(PayPalTransactionSchema),
   matchConfidence: z.number(),
   confidenceBreakdown: PayPalConfidenceBreakdownSchema.optional(),
   suggestedDescription: z.string(),
