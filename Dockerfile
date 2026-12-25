@@ -40,8 +40,9 @@ RUN npm ci --omit=dev && \
 # Copy built assets from builder
 COPY --from=builder /app/dist ./dist
 
-# Set ownership
-RUN chown -R nodejs:nodejs /app
+# Data directory (mount a volume here) and ownership
+RUN mkdir -p /app/data && \
+    chown -R nodejs:nodejs /app
 
 # Switch to non-root user
 USER nodejs

@@ -69,7 +69,7 @@ Finds related transactions and links them in Firefly III (shown as "Find Relatio
 
 ### AI Category Suggestions
 
-Suggests categories for uncategorized transactions using OpenAI or Ollama. Matching is done against existing Firefly III categories with confidence scoring and bulk application.
+Suggests categories for uncategorized transactions using OpenAI or Ollama. Matching is done against existing Firefly III categories with confidence scoring and bulk application. The notes of a category in Firefly III are passed to the model as its intended meaning, so use them to describe what belongs there.
 
 ### AI Tag Suggestions
 
@@ -77,11 +77,13 @@ Recommends tags for transactions based on description analysis and your existing
 
 ### Amazon Order Extender
 
-Enriches transactions with Amazon order details (item names, IDs). Requires JSON export from the [Order History Exporter for Amazon](https://github.com/xenolphthalein/order-history-exporter-for-amazon) extension. Matches the payments listed for each order, including combined and partial payments and refunds. Orders without payment details are matched by total and date.
+Enriches transactions with Amazon order details (item names, IDs). Requires JSON export from the [Order History Exporter for Amazon](https://github.com/xenolphthalein/order-history-exporter-for-amazon) extension. Matches the payments listed for each order, including combined and partial payments and refunds. Orders without payment details are matched by total and date, so enable the transaction details option when exporting.
 
 ### PayPal Extender
 
 Adds merchant names, emails, and transaction IDs to Firefly III transactions using PayPal CSV activity exports. Matches the amount charged to the card or bank account, so purchases in foreign currencies or partly paid from the PayPal balance are found too, as well as refunds.
+
+Only German exports are supported. Choose all transactions ("Alle Transaktionen") when downloading the report, as the card and bank payments are listed in their own rows.
 
 ### CSV Importer
 
@@ -90,6 +92,8 @@ Generic CSV import tool with visual column mapping, data transformation rules, a
 ### FinTS Importer
 
 Direct import for German banks via FinTS/HBCI. Supports TAN procedures (mobile/push). Requires [FinTS product registration](https://www.fints.org/de/hersteller/produktregistrierung).
+
+The server keeps the import configuration (column mapping, account, date range) and the connection settings (bank URL, device ID) in `data/`, so they are available from any client. The banking PIN is stored only if you opt in with the checkbox. **It is then stored in plain text**, so it is only as safe as the host. In Docker, the [compose.yaml](compose.yaml) keeps `data/` in a volume.
 
 > [!IMPORTANT]
 > When FinTS is configured, the server downloads the current German bank index from aqbanking during startup and uses it to populate the bank selector: `https://github.com/aqbanking/aqbanking/raw/refs/heads/master/src/libs/plugins/bankinfo/generic/de.tar.bz2`
@@ -163,6 +167,7 @@ The toolbox supports multiple authentication methods. In production, authenticat
 |----------|-------------|
 | `AUTH_METHODS` | Comma-separated list: `basic`, `oidc`, `firefly`, `none` (e.g., `basic,firefly`) |
 | `AUTH_SESSION_SECRET` | Session secret (required in production) |
+| `AUTH_ALLOW_INSECURE` | Set to `true` to allow running without authentication in production (not recommended) |
 
 If `AUTH_METHODS` is not set, all configured methods are auto-detected. Set it explicitly to restrict which methods are shown on the login page.
 
@@ -219,6 +224,8 @@ AI features (category and tag suggestions) require either OpenAI or a local Olla
 |----------|-------------|---------|
 | `DEFAULT_LOCALE` | Default language: `en` or `de` | Auto-detect from browser |
 | `FINTS_PRODUCT_ID` | FinTS registration ID for German bank imports | - |
+| `FINTS_SYSTEM_ID_STORE_PATH` | File for FinTS connection settings and device ID | `data/fints-system-ids.json` |
+| `FINTS_IMPORT_CONFIG_STORE_PATH` | File for FinTS import configurations | `data/fints-import-configs.json` |
 | `FINTS_LOG_REDACTION` | Redact sensitive FinTS payloads from logs. Set to `false` to disable explicitly. | `true` |
 | `LOG_LEVEL` | `error`, `warn`, `info`, or `debug` | `info` |
 | `NUMBER_FORMAT_LOCALE` | Locale for parsing numbers | `en-US` |
@@ -328,6 +335,8 @@ npm run dev          # Start development server
 npm run build        # Production build
 npm run typecheck    # TypeScript validation
 npm run lint         # ESLint
+npm test             # Unit tests
+npm run i18n:check   # Translation keys
 npm run format       # Prettier
 ```
 

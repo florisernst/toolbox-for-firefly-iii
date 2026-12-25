@@ -85,6 +85,9 @@ services:
       - PORT=3000
       # - LOG_LEVEL=info  # Options: debug, info, warn, error
       # - DEFAULT_LOCALE=en  # Default language: 'en' or 'de'
+    volumes:
+      # FinTS connection settings and import configuration
+      - toolbox_data:/app/data
     networks:
       - firefly_network
     healthcheck:
@@ -93,6 +96,9 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+
+volumes:
+  toolbox_data:
 
 networks:
   firefly_network:
