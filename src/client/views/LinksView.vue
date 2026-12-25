@@ -228,7 +228,7 @@
             :source-title="t('views.links.original')"
             :source-empty-title="t('views.links.manual.noTransactions')"
             :source-items="manualOriginalItems"
-            :selected-source-id="selectedOriginalId"
+            :selected-source-ids="selectedOriginalId ? [selectedOriginalId] : []"
             :transaction-title="t('views.links.related')"
             :transaction-empty-title="t('views.links.manual.noTransactions')"
             :transaction-items="manualRelatedItems"
@@ -867,6 +867,14 @@ function getBreakdownItems(breakdown: LinkConfidenceBreakdown): BreakdownItem[] 
   height: 100%;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Same breakpoint as in ManualMatchBoard */
+@media (max-width: 1260px) {
+  .manual-match-step {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 959px) {
