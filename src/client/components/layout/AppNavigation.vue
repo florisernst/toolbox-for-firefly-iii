@@ -57,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '../../stores/app';
@@ -67,6 +67,17 @@ const { t } = useI18n();
 const appStore = useAppStore();
 const { tools } = useTools();
 const { mobile } = useDisplay();
+
+// The drawer is always shown on desktop (the menu button only toggles the rail) and starts
+// closed on mobile. Reset it whenever the layout changes, so a drawer closed on a narrow
+// window cannot stay hidden on desktop without any way to reopen it.
+watch(
+  mobile,
+  (isMobile) => {
+    appStore.navigationDrawer = !isMobile;
+  },
+  { immediate: true }
+);
 
 const logoSrc = computed(() => (appStore.darkMode ? '/logo.png' : '/logo_light_mode.png'));
 

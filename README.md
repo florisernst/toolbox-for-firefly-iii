@@ -29,6 +29,7 @@ Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools 
   - [Features](#features)
     - [Duplicate Finder](#duplicate-finder)
     - [Subscription Finder](#subscription-finder)
+    - [Link Finder](#link-finder)
     - [AI Category Suggestions](#ai-category-suggestions)
     - [AI Tag Suggestions](#ai-tag-suggestions)
     - [Amazon Order Extender](#amazon-order-extender)
@@ -61,6 +62,10 @@ Identifies potential duplicates by comparing amounts, dates, and descriptions. G
 ### Subscription Finder
 
 Detects recurring payment patterns (weekly, monthly, quarterly, annual) based on amounts, merchants, and timing. Convert detected patterns into Firefly III recurring transactions.
+
+### Link Finder
+
+Finds related transactions and links them in Firefly III (shown as "Find Relations" in the UI). Detects refunds, including partial refunds, by matching later deposits from the same counterparty against earlier withdrawals, reimbursements of expenses by a different counterparty (e.g. an employer) based on an exact, distinctive amount or a reimbursement keyword, payments funded by a transfer into the paying account up to 10 days before or after (e.g. a manually kept PayPal account topped up from the checking account, or savings moved ahead of an annual payment; same amount, or a similar amount if the transfer description names the payment; link type "Paid"), and transactions sharing a reference (SEPA end-to-end ID, external ID, Amazon order number, PayPal transaction ID or invoice number). Existing links are used as patterns: transactions following the same counterparties, amounts and timing (e.g. a monthly subscription shared with others) are suggested automatically. Pairs can also be linked manually. Already linked pairs are skipped; the link type can be changed per match before linking.
 
 ### AI Category Suggestions
 

@@ -267,6 +267,7 @@
     "dashboard": "Dashboard",
     "duplicates": "Duplicate Finder",
     "subscriptions": "Subscription Finder",
+    "links": "Find Relations",
     "categories": "AI Category Suggestions",
     "tags": "AI Tag Suggestions",
     "amazon": "Amazon Order Extender",
@@ -277,6 +278,7 @@
     "overview": "Overview",
     "findDuplicates": "Find duplicates",
     "trackRecurringExpenses": "Track recurring expenses",
+    "findRelatedTransactions": "Find related transactions",
     "smartSuggestions": "Smart suggestions",
     "tagSuggestions": "Tag suggestions",
     "orderDetails": "Order details",
@@ -294,6 +296,7 @@
       "toolDescriptions": {
         "duplicateFinder": "Scan your transactions for potential duplicates and manage them easily.",
         "subscriptionFinder": "Detect recurring transaction patterns and create recurring transactions.",
+        "linkFinder": "Find refunds and transactions sharing a reference and link them in Firefly III.",
         "aiCategories": "Get smart category suggestions for uncategorized transactions using AI.",
         "aiTags": "Receive intelligent tag recommendations based on transaction content.",
         "amazonExtender": "Match Amazon transactions with order details for better descriptions.",
@@ -421,6 +424,72 @@
       "subscriptionAndRuleCreated": "Subscription and matching rule created successfully",
       "subscriptionCreated": "Subscription created successfully",
       "failedToCreateSubscription": "Failed to create subscription"
+    },
+    "links": {
+      "steps": {
+        "findReview": {
+          "subtitle": "Review and link related transactions"
+        },
+        "manual": {
+          "subtitle": "Link transactions manually"
+        }
+      },
+      "clickToScan": "Click 'Find Relations' to search for related transactions",
+      "noLinksFound": "No relations found",
+      "noLinksFoundSubtitle": "No unlinked related transactions were found in this date range.",
+      "selectDetector": "Select at least one detection type",
+      "options": {
+        "detectors": "Detection types",
+        "maxDaysApart": "Max. days between transactions",
+        "minConfidence": "Min. confidence",
+        "allowPartialAmount": "Detect partial refunds"
+      },
+      "detectors": {
+        "refund": "Refund",
+        "reimbursement": "Reimbursement",
+        "funding": "Account Funding",
+        "reference": "Shared reference",
+        "learned": "Learned from links",
+        "manual": "Manual"
+      },
+      "partial": "Partial",
+      "original": "Original transaction",
+      "related": "Related transaction",
+      "linkType": "Link type",
+      "linkTypes": {
+        "Related": "Related",
+        "Paid": "Payment"
+      },
+      "transactionTypes": {
+        "withdrawal": "Expense",
+        "deposit": "Income",
+        "transfer": "Transfer"
+      },
+      "manual": {
+        "noTransactions": "No transactions in this date range",
+        "created": "Pair added and selected for linking",
+        "removed": "Pair removed",
+        "failedToLoad": "Failed to load transactions"
+      },
+      "linkSelected": "Link Selected",
+      "dismiss": "Dismiss (not related)",
+      "foundLinks": "Found {count} possible relations",
+      "failedToFind": "Failed to find relations",
+      "failedToLoadLinkTypes": "Failed to load link types",
+      "failedToLink": "Failed to link transactions",
+      "linkedCount": "Linked {count} transaction pair(s)",
+      "linkFailedCount": "{count} link(s) could not be created",
+      "breakdown": {
+        "referenceMatch": "Shared Reference",
+        "learnedPattern": "Learned Pattern",
+        "counterpartyMatch": "Counterparty",
+        "keywordMatch": "Keyword",
+        "dateProximity": "Time Gap",
+        "sameAccount": "Same Account",
+        "unusualAmount": "Unusual Amount",
+        "uniqueAmount": "Unique Amount",
+        "accountFunding": "Funding of Paying Account"
+      }
     },
     "amazon": {
       "steps": {
@@ -676,7 +745,8 @@
       "noTransactions": "No transactions to preview",
       "selectDateRange": "Select a date range to load transactions",
       "loadingMore": "Loading more...",
-      "fromTo": "From → To"
+      "fromTo": "From → To",
+      "refresh": "Reload from Firefly III"
     },
     "dateRangeFilter": {
       "showFilters": "More filters",

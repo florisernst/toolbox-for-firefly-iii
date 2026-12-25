@@ -29,6 +29,62 @@ export interface DuplicateFinderOptions {
   includeDestinationMatch?: boolean;
 }
 
+// Link Finder Types (finds related transactions to link in Firefly III)
+export type LinkDetector = 'refund' | 'reimbursement' | 'funding' | 'reference' | 'learned';
+/** Where a link candidate comes from: an automatic detector or the user */
+export type LinkCandidateSource = LinkDetector | 'manual';
+
+export interface LinkConfidenceBreakdown {
+  referenceMatch: number; // 40% max weight - shared reference ID
+  learnedPattern: number; // 40% max weight - matches the pattern of an existing link
+  amountMatch: number; // 35% max weight - same amount or partial amount
+  counterpartyMatch: number; // 30% max weight - same merchant/counterparty
+  keywordMatch: number; // 20% max weight - refund keywords in description/notes
+  dateProximity: number; // 10% max weight - shorter gap scores higher
+  sameAccount: number; // 5% max weight - same asset account
+  unusualAmount: number; // 15% max weight - non-round amount (reimbursements)
+  uniqueAmount: number; // 10% max weight - amount unique in time window (reimbursements, funding)
+  accountFunding: number; // 30% max weight - transfer into the account that made the payment
+}
+
+export interface LinkedJournal {
+  /** Transaction group ID */
+  transactionId: string;
+  /** Journal ID (used for Firefly III links) */
+  journalId: string;
+  split: FireflyTransactionSplit;
+}
+
+export interface LinkCandidate {
+  id: string;
+  detectors: LinkCandidateSource[];
+  /** The original transaction (e.g. the purchase) */
+  original: LinkedJournal;
+  /** The related transaction (e.g. the refund) */
+  related: LinkedJournal;
+  /** Suggested Firefly III link type name */
+  suggestedLinkType: string;
+  isPartial: boolean;
+  matchedReference?: string;
+  matchScore: number;
+  matchReasons: string[];
+  confidenceBreakdown: LinkConfidenceBreakdown;
+}
+
+export interface LinkFinderOptions {
+  detectors?: LinkDetector[];
+  maxDaysApart?: number;
+  allowPartialAmount?: boolean;
+  minConfidence?: number;
+}
+
+export interface LinkTypeInfo {
+  id: string;
+  name: string;
+  inward: string;
+  outward: string;
+}
+
 // Subscription Finder Types (finds patterns to create Firefly subscriptions)
 export interface SubscriptionConfidenceBreakdown {
   intervalConsistency: number; // 50% max weight - how consistent the timing is
