@@ -11,6 +11,7 @@ import paypalRoutes from './paypal.js';
 import transactionsRoutes from './transactions.js';
 import converterRoutes from './converter.js';
 import fintsRoutes from './fints.js';
+import extensionsRoutes from './extensions.js';
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use('/paypal', requireAuth, paypalRoutes);
 router.use('/transactions', requireAuth, transactionsRoutes);
 router.use('/converter', requireAuth, converterRoutes);
 router.use('/fints', requireAuth, fintsRoutes);
+router.use('/extensions', requireAuth, extensionsRoutes);
 
 export default router;

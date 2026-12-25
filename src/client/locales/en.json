@@ -258,6 +258,20 @@
     "authMethods": {
       "sso": "Single Sign-On",
       "firefly": "Firefly III OAuth"
+    },
+    "extensions": {
+      "title": "Extensions",
+      "description": "Files that teach the toolbox to read the exports of a bank or shop.",
+      "none": "No extensions installed",
+      "add": "Add file",
+      "remove": "Remove {name}",
+      "loginRequired": "Files can be added here once a login is required. Without one, put them into the extensions directory of the server.",
+      "saved": "{name} was saved",
+      "removed": "{name} was removed",
+      "failed": "The extension could not be changed",
+      "types": {
+        "importProfile": "Import profile"
+      }
     }
   },
   "app": {
@@ -608,6 +622,7 @@
       "progressText": "Importing transaction {current} of {total}...",
       "imported": "{count} transaction(s) imported",
       "skipped": "{count} already in Firefly III, skipped",
+      "profileLoaded": "Recognized as \"{name}\", columns assigned",
       "failed": "{count} transaction(s) failed",
       "importDirectly": "Import Directly",
       "importInstructions": "Use Firefly III's CSV importer to upload this file. Select the \"Firefly III CSV\" role.",

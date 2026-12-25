@@ -132,6 +132,23 @@ export const converterImportSchema = z.object({
   options: importOptionsSchema.optional(),
 });
 
+/**
+ * File of a bank to prepare with an import profile
+ */
+export const converterPrepareSchema = z.object({
+  profile: z.string().min(1, 'Profile is required'),
+  content: z.string().min(1, 'File is empty'),
+});
+
+// =============================================================================
+// Extension Schemas
+// =============================================================================
+
+export const extensionUploadSchema = z.object({
+  file: z.string().min(1).max(100),
+  content: z.string().min(1, 'File is empty'),
+});
+
 // =============================================================================
 // Amazon Schemas
 // =============================================================================
@@ -609,6 +626,8 @@ export type DateRangeBody = z.infer<typeof dateRangeSchema>;
 export type CountTransactionsBody = z.infer<typeof countTransactionsSchema>;
 
 export type ConverterImportBody = z.infer<typeof converterImportSchema>;
+export type ConverterPrepareBody = z.infer<typeof converterPrepareSchema>;
+export type ExtensionUploadBody = z.infer<typeof extensionUploadSchema>;
 export type AmazonMatchBody = z.infer<typeof amazonMatchSchema>;
 export type AmazonApplyBody = z.infer<typeof amazonApplySchema>;
 export type PayPalUploadCsvBody = z.infer<typeof paypalUploadCsvSchema>;

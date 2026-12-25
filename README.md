@@ -91,6 +91,8 @@ Generic CSV import tool with visual column mapping, data transformation rules, a
 
 With **Skip duplicates** switched on, transactions whose external ID and amount are in Firefly III already are left out, no matter how they were imported.
 
+With an **import profile**, the importer recognizes the file of a bank by itself, checks it and assigns all columns. Profiles are [extensions](docs/extensions.md): files you add to the server, without changing the toolbox.
+
 ### FinTS Importer
 
 Direct import for German banks via FinTS/HBCI. Supports TAN procedures (mobile/push). Requires [FinTS product registration](https://www.fints.org/de/hersteller/produktregistrierung).
@@ -225,6 +227,7 @@ AI features (category and tag suggestions) require either OpenAI or a local Olla
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `DEFAULT_LOCALE` | Default language: `en` or `de` | Auto-detect from browser |
+| `EXTENSIONS_DIR` | Directory with [extensions](docs/extensions.md) | `data/extensions` |
 | `FINTS_PRODUCT_ID` | FinTS registration ID for German bank imports | - |
 | `FINTS_SYSTEM_ID_STORE_PATH` | File for FinTS connection settings and device ID | `data/fints-system-ids.json` |
 | `FINTS_IMPORT_CONFIG_STORE_PATH` | File for FinTS import configurations | `data/fints-import-configs.json` |

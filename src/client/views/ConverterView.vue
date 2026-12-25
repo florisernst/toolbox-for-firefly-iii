@@ -840,7 +840,9 @@ import {
 } from '../components/common';
 import { SwimlaneCard } from '../components/converter';
 import { useConverter, type ImportResult } from '../composables/useConverter';
-import { saveBlobWithDialog } from '../utils';
+import api from '../services/api';
+import { saveBlobWithDialog, validateFileSize } from '../utils';
+import type { ImportProfileInfo } from '@shared/types/extensions';
 import { FIREFLY_COLUMNS } from '@shared/types/converter';
 
 const { t } = useI18n();
@@ -1059,7 +1061,39 @@ async function onFileUpload(file: File | File[] | null) {
     return;
   }
   const f = Array.isArray(file) ? file[0] : file;
+  if (await loadWithProfile(f)) return;
   await converter.parseCSV(f);
+}
+
+async function findProfile(content: string): Promise<ImportProfileInfo | undefined> {
+  try {
+    const response = await api.get('/converter/profiles');
+    const profiles: ImportProfileInfo[] = response.data.data;
+    return profiles.find(({ detect }) => detect.every((text) => content.includes(text)));
+  } catch {
+    // All other files can still be mapped by hand
+    return undefined;
+  }
+}
+
+// Files with an import profile need no mapping. Returns false for all other files.
+async function loadWithProfile(file: File): Promise<boolean> {
+  if (!validateFileSize(file).valid) return false;
+  const content = await file.text();
+  const profile = await findProfile(content);
+  if (!profile) return false;
+  try {
+    const response = await api.post('/converter/prepare', { profile: profile.file, content });
+    const { csv, config } = response.data.data;
+    converter.loadConfig(JSON.stringify(config));
+    await converter.parseCSV(new File([csv], file.name, { type: 'text/csv' }));
+    successMessage.value = t('views.converter.profileLoaded', { name: profile.name });
+    showSuccess.value = true;
+  } catch (e) {
+    converter.parsedCSV.value = null;
+    converter.error.value = e instanceof Error ? e.message : t('views.converter.failedToImport');
+  }
+  return true;
 }
 
 // Re-parse CSV with new options

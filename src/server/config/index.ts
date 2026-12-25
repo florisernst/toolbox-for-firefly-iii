@@ -25,6 +25,8 @@ export interface Config {
   nodeEnv: string;
   corsOrigins: string[];
   appUrl: string;
+  /** Directory with import profiles, relative to the working directory */
+  extensionsDir: string;
   numberFormat: {
     locale: string;
     decimalSeparator: string;
@@ -276,6 +278,7 @@ export const config: Config = {
     getEnvVar('CORS_ORIGINS', 'http://localhost:5173,http://localhost:3000'),
     appUrl
   ),
+  extensionsDir: getOptionalEnvVar('EXTENSIONS_DIR', 'data/extensions'),
   numberFormat: {
     locale: getOptionalEnvVar('NUMBER_FORMAT_LOCALE', 'en-US'),
     decimalSeparator: getOptionalEnvVar('NUMBER_FORMAT_DECIMAL', '.'),

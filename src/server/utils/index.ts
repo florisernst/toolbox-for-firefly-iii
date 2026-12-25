@@ -18,6 +18,9 @@ export {
   validateBody,
   // Converter schemas
   converterImportSchema,
+  converterPrepareSchema,
+  // Extension schemas
+  extensionUploadSchema,
   // Amazon schemas
   amazonUploadJsonSchema,
   amazonMatchSchema,
@@ -58,6 +61,8 @@ export type {
   DateRangeBody,
   CountTransactionsBody,
   ConverterImportBody,
+  ConverterPrepareBody,
+  ExtensionUploadBody,
   AmazonMatchBody,
   AmazonApplyBody,
   PayPalUploadCsvBody,

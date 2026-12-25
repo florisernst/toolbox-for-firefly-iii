@@ -33,3 +33,4 @@ export {
   LazyPreviewTable,
   PreviewRowSelectorDialog,
 };
+export { default as ExtensionsCard } from './ExtensionsCard.vue';

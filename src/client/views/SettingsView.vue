@@ -303,6 +303,8 @@
         </v-card-text>
       </v-card>
 
+      <ExtensionsCard />
+
       <!-- About -->
       <v-card rounded="lg">
         <v-card-title class="d-flex align-center">
@@ -398,6 +400,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAppStore } from '../stores/app';
 import { useAuthStore } from '../stores/auth';
+import { ExtensionsCard } from '../components/common';
 import { useSnackbar } from '../composables';
 import { themes } from '../config/themes';
 import type { AuthMethod } from '@shared/types/auth';

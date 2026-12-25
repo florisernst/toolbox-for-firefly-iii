@@ -258,6 +258,20 @@
     "authMethods": {
       "sso": "Single Sign-On",
       "firefly": "Firefly III OAuth"
+    },
+    "extensions": {
+      "title": "Erweiterungen",
+      "description": "Dateien, mit denen die Toolbox die Exporte einer Bank oder eines Shops lesen kann.",
+      "none": "Keine Erweiterungen installiert",
+      "add": "Datei hinzufügen",
+      "remove": "{name} entfernen",
+      "loginRequired": "Hier lassen sich Dateien hinzufügen, sobald eine Anmeldung nötig ist. Ohne Anmeldung gehören sie in das Erweiterungsverzeichnis des Servers.",
+      "saved": "{name} wurde gespeichert",
+      "removed": "{name} wurde entfernt",
+      "failed": "Die Erweiterung konnte nicht geändert werden",
+      "types": {
+        "importProfile": "Importprofil"
+      }
     }
   },
   "app": {
@@ -608,6 +622,7 @@
       "progressText": "Importiere Transaktion {current} von {total}...",
       "imported": "{count} Transaktion(en) importiert",
       "skipped": "{count} schon in Firefly III, übersprungen",
+      "profileLoaded": "Als „{name}“ erkannt, Spalten zugeordnet",
       "failed": "{count} Transaktion(en) fehlgeschlagen",
       "importDirectly": "Direkt importieren",
       "importInstructions": "Verwenden Sie den CSV-Importeur von Firefly III, um diese Datei hochzuladen. Wählen Sie die Rolle \"Firefly III CSV\".",

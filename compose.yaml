@@ -86,7 +86,7 @@ services:
       # - LOG_LEVEL=info  # Options: debug, info, warn, error
       # - DEFAULT_LOCALE=en  # Default language: 'en' or 'de'
     volumes:
-      # FinTS connection settings and import configuration
+      # Extensions, FinTS connection settings and import configuration
       - toolbox_data:/app/data
     networks:
       - firefly_network
