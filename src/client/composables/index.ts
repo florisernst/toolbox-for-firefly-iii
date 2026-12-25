@@ -1,5 +1,6 @@
 // Composables - reusable composition functions
 export { useProgress, type ProgressState } from './useProgress';
+export { useBulkApply } from './useBulkApply';
 export { useAsync, type AsyncState } from './useAsync';
 export { useTransactionPreview, type TransactionPreviewState } from './useTransactionPreview';
 export { useSelection, type SelectionState } from './useSelection';

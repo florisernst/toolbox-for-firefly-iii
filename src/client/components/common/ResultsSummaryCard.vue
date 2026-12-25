@@ -32,6 +32,17 @@
             @click="$emit('action')"
           >
             {{ actionText }} ({{ selectedCount }})
+            <template v-if="actionProgress" #loader>
+              <v-progress-circular
+                :model-value="(100 * actionProgress.current) / (actionProgress.total || 1)"
+                :indeterminate="actionProgress.current === 0"
+                size="20"
+                width="2"
+              />
+              <span v-if="actionProgress.total > 0" class="ml-2">
+                {{ actionProgress.current }} / {{ actionProgress.total }}
+              </span>
+            </template>
           </v-btn>
         </slot>
       </div>
@@ -72,6 +83,8 @@ withDefaults(
     actionIcon?: string;
     /** Whether action is loading */
     actionLoading?: boolean;
+    /** Progress to show on the action button while it is loading */
+    actionProgress?: { current: number; total: number };
   }>(),
   {
     stats: () => [],
@@ -84,6 +97,7 @@ withDefaults(
     actionColor: 'success',
     actionIcon: 'mdi-check-all',
     actionLoading: false,
+    actionProgress: undefined,
   }
 );
 

@@ -106,6 +106,7 @@
             action-color="success"
             action-icon="mdi-check-all"
             :action-loading="applying"
+            :action-progress="applyProgress"
             @toggle-select-all="toggleSelectAll"
             @action="applySelected"
           />
@@ -251,7 +252,6 @@
 <script setup lang="ts">
 import { ref, computed, reactive, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import api from '../services/api';
 import type { CategorySuggestion, TransactionUpdate } from '@shared/types/app';
 import {
   WizardStepper,
@@ -263,6 +263,7 @@ import {
   FinalActionButton,
 } from '../components/common';
 import {
+  useBulkApply,
   useProgress,
   useSelection,
   useTransactionPreview,
@@ -314,7 +315,7 @@ const preview = useTransactionPreview();
 
 // Step 2: Analysis state
 const loading = ref(false);
-const applying = ref(false);
+const { applying, progress: applyProgress, apply } = useBulkApply();
 const hasSearched = ref(false);
 const suggestions = ref<CategorySuggestion[]>([]);
 const showReasoning = reactive<Record<string, boolean>>({});
@@ -554,8 +555,6 @@ function toggleReasoning(id: string) {
 }
 
 async function applySelected() {
-  applying.value = true;
-
   try {
     const updates: TransactionUpdate[] = suggestions.value
       .filter((s) => selection.isSelected(s.transactionId))
@@ -568,9 +567,7 @@ async function applySelected() {
         },
       }));
 
-    const response = await api.post('/suggestions/apply-categories', { updates });
-
-    const result = response.data.data;
+    const result = await apply('/api/suggestions/apply-categories', { updates });
 
     showSnackbar(
       t('views.categories.appliedCategories', {
@@ -589,8 +586,6 @@ async function applySelected() {
       error instanceof Error ? error.message : t('views.categories.failedToApplyCategories'),
       'error'
     );
-  } finally {
-    applying.value = false;
   }
 }
 </script>

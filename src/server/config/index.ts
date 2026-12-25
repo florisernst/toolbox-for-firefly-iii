@@ -35,12 +35,14 @@ export interface Config {
   firefly: {
     apiUrl: string;
     apiToken: string;
+    timeoutSeconds: number;
   };
   ai: {
     provider: AIProvider;
     apiUrl: string;
     apiKey: string;
     model: string;
+    timeoutSeconds: number;
   };
   fints: {
     productId: string;
@@ -105,6 +107,12 @@ function getOptionalBooleanEnvVar(key: string, defaultValue: boolean): boolean {
   }
 
   return defaultValue;
+}
+
+/** Falls back to the default for anything but a positive number */
+export function parseTimeoutSeconds(value: string | undefined, defaultSeconds: number): number {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : defaultSeconds;
 }
 
 function detectAIProvider(): AIProvider {
@@ -287,12 +295,15 @@ export const config: Config = {
   firefly: {
     apiUrl: getOptionalEnvVar('FIREFLY_API_URL', ''),
     apiToken: getOptionalEnvVar('FIREFLY_API_TOKEN', ''),
+    timeoutSeconds: parseTimeoutSeconds(process.env.FIREFLY_TIMEOUT_SECONDS, 30),
   },
   ai: {
     provider: detectedProvider,
     apiUrl: getAIApiUrl(detectedProvider),
     apiKey: getOptionalEnvVar('OPENAI_API_KEY', ''),
     model: getAIModel(detectedProvider),
+    // Long enough for cold starts with Ollama
+    timeoutSeconds: parseTimeoutSeconds(process.env.AI_TIMEOUT_SECONDS, 300),
   },
   fints: {
     // FinTS product registration ID - register at https://www.hbci-zka.de/register/hersteller.htm

@@ -180,7 +180,9 @@
       "anErrorOccurred": "An error occurred",
       "failedToGetSuggestions": "Failed to get suggestions",
       "failedToMatchTransactions": "Failed to match transactions",
-      "failedToApplyDescriptions": "Failed to apply descriptions"
+      "failedToApplyDescriptions": "Failed to apply descriptions",
+      "requestTimeout": "No answer within {seconds} seconds. The server may still be working on it, so check the result before trying again. The timeout can be raised in the settings.",
+      "connectionLost": "The connection was lost after {current} of {total} changes. The server continues with the rest, so check the result before trying again."
     },
     "steps": {
       "dateRange": "Date Range",
@@ -279,7 +281,12 @@
       },
       "install": "Install {name} in the browser",
       "runsOn": "Runs on {websites}"
-    }
+    },
+    "timeout": "Timeout",
+    "seconds": "{count} seconds",
+    "requests": "Requests",
+    "requestTimeout": "Timeout in seconds",
+    "requestTimeoutHint": "How long this browser waits for the toolbox, {min} to {max} seconds. Deleting many duplicates at once can take several seconds each. Applying changes shows its progress and has no limit."
   },
   "app": {
     "title": "Toolbox for Firefly III"

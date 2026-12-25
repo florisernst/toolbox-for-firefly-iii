@@ -12,6 +12,7 @@ import type {
   AISuggestionOptions,
   TransactionFilters,
   TransactionUpdate,
+  BulkUpdateProgress,
   BulkUpdateResult,
 } from '../../shared/types/app.js';
 import {
@@ -327,7 +328,10 @@ export class AISuggestionService {
     return suggestions;
   }
 
-  async applyCategories(updates: TransactionUpdate[]): Promise<BulkUpdateResult> {
+  async applyCategories(
+    updates: TransactionUpdate[],
+    onProgress?: BulkUpdateProgress
+  ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = {
       successful: [],
       failed: [],
@@ -346,12 +350,16 @@ export class AISuggestionService {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
 
     return result;
   }
 
-  async applyTags(updates: TransactionUpdate[]): Promise<BulkUpdateResult> {
+  async applyTags(
+    updates: TransactionUpdate[],
+    onProgress?: BulkUpdateProgress
+  ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = {
       successful: [],
       failed: [],
@@ -375,6 +383,7 @@ export class AISuggestionService {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
 
     return result;

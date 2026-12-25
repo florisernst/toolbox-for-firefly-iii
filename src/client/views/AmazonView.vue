@@ -183,6 +183,7 @@
             action-color="success"
             action-icon="mdi-check-all"
             :action-loading="applying"
+            :action-progress="applyProgress"
             @toggle-select-all="toggleSelectAllMatches"
             @action="applySelected"
           />
@@ -400,6 +401,7 @@ import type {
   ManualMatchBoardItem,
 } from '../components/common/ManualMatchBoard.vue';
 import {
+  useBulkApply,
   useProgress,
   useSelection,
   useTransactionPreview,
@@ -440,7 +442,7 @@ const excludeProcessed = ref(true);
 const preview = useTransactionPreview();
 
 const matching = ref(false);
-const applying = ref(false);
+const { applying, progress: applyProgress, apply } = useBulkApply();
 const hasMatched = ref(false);
 const matchResults = ref<AmazonMatchResult[]>([]);
 const customDescriptions = reactive<Record<string, string>>({});
@@ -839,8 +841,6 @@ function removeAmazonManualMatch(transactionId: string) {
 }
 
 async function applySelected() {
-  applying.value = true;
-
   try {
     const matches = matchResults.value
       .filter(
@@ -853,8 +853,7 @@ async function applySelected() {
         newNotes: customNotes[result.transactionId] || result.suggestedNotes,
       }));
 
-    const response = await api.post('/amazon/apply', { matches });
-    const result = response.data.data;
+    const result = await apply('/api/amazon/apply', { matches });
 
     showSnackbar(
       t('views.amazon.updatedDescriptions', {
@@ -878,8 +877,6 @@ async function applySelected() {
       error instanceof Error ? error.message : t('common.errors.failedToApplyDescriptions'),
       'error'
     );
-  } finally {
-    applying.value = false;
   }
 }
 

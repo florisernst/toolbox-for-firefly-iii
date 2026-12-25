@@ -183,6 +183,7 @@
             action-color="success"
             action-icon="mdi-check-all"
             :action-loading="applying"
+            :action-progress="applyProgress"
             @toggle-select-all="toggleSelectAllMatches"
             @action="applySelected"
           />
@@ -430,7 +431,6 @@
 import { ref, reactive, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import api from '../services/api';
-import type { BulkUpdateResult } from '@shared/types/app';
 import type {
   Purchase,
   PurchaseConfidenceBreakdown,
@@ -458,6 +458,7 @@ import type {
   ManualMatchBoardItem,
 } from '../components/common/ManualMatchBoard.vue';
 import {
+  useBulkApply,
   useProgress,
   useSelection,
   useTransactionPreview,
@@ -503,7 +504,7 @@ const excludeProcessed = ref(true);
 const preview = useTransactionPreview();
 
 const matching = ref(false);
-const applying = ref(false);
+const { applying, progress: applyProgress, apply } = useBulkApply();
 const hasMatched = ref(false);
 const matchResults = ref<PurchaseMatchResult[]>([]);
 const customDescriptions = reactive<Record<string, string>>({});
@@ -899,7 +900,6 @@ function removeManualMatch(transactionId: string) {
 }
 
 async function applySelected() {
-  applying.value = true;
   try {
     const matches = matchResults.value
       .filter(
@@ -913,8 +913,7 @@ async function applySelected() {
         providers: [...new Set(result.matchedPurchases.map(({ provider }) => provider))],
       }));
 
-    const response = await api.post('/purchases/apply', { matches });
-    const result: BulkUpdateResult = response.data.data;
+    const result = await apply('/api/purchases/apply', { matches });
 
     showSnackbar(
       result.failed.length > 0
@@ -942,8 +941,6 @@ async function applySelected() {
       error instanceof Error ? error.message : t('common.errors.failedToApplyDescriptions'),
       'error'
     );
-  } finally {
-    applying.value = false;
   }
 }
 

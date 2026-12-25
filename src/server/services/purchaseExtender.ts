@@ -3,7 +3,7 @@ import { createLogger } from '../utils/logger.js';
 import { daysBetween, getSignedCents, toCents } from '../utils/matching.js';
 import { appendNotes } from '../utils/notes.js';
 import { mentionsPayee } from '../utils/payee.js';
-import type { BulkUpdateResult } from '../../shared/types/app.js';
+import type { BulkUpdateProgress, BulkUpdateResult } from '../../shared/types/app.js';
 import type { FireflyTransaction, FireflyTransactionSplit } from '../../shared/types/firefly.js';
 import type {
   Purchase,
@@ -530,7 +530,8 @@ export class PurchaseExtender {
       newDescription: string;
       newNotes?: string;
       providers: string[];
-    }>
+    }>,
+    onProgress?: BulkUpdateProgress
   ): Promise<BulkUpdateResult> {
     const result: BulkUpdateResult = { successful: [], failed: [] };
 
@@ -565,6 +566,7 @@ export class PurchaseExtender {
           error: error instanceof Error ? error.message : 'Unknown error',
         });
       }
+      onProgress?.(result.successful.length + result.failed.length);
     }
     return result;
   }

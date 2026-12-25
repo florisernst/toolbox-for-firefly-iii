@@ -96,6 +96,7 @@
             action-color="success"
             action-icon="mdi-check-all"
             :action-loading="applying"
+            :action-progress="applyProgress"
             @toggle-select-all="toggleSelectAll"
             @action="applySelected"
           />
@@ -223,7 +224,6 @@
 <script setup lang="ts">
 import { ref, computed, reactive, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import api from '../services/api';
 import type { TagSuggestion, TransactionUpdate } from '@shared/types/app';
 import {
   WizardStepper,
@@ -234,6 +234,7 @@ import {
   FinalActionButton,
 } from '../components/common';
 import {
+  useBulkApply,
   useProgress,
   useSelection,
   useTransactionPreview,
@@ -283,7 +284,7 @@ const preview = useTransactionPreview();
 
 // Step 2: Analysis state
 const loading = ref(false);
-const applying = ref(false);
+const { applying, progress: applyProgress, apply } = useBulkApply();
 const hasSearched = ref(false);
 const suggestions = ref<TagSuggestion[]>([]);
 const selectedTagsMap = reactive<Record<string, Set<string>>>({});
@@ -526,8 +527,6 @@ function toggleSelectAll() {
 }
 
 async function applySelected() {
-  applying.value = true;
-
   try {
     const updates: TransactionUpdate[] = suggestions.value
       .filter((s) => selection.isSelected(s.transactionId))
@@ -549,9 +548,7 @@ async function applySelected() {
         };
       });
 
-    const response = await api.post('/suggestions/apply-tags', { updates });
-
-    const result = response.data.data;
+    const result = await apply('/api/suggestions/apply-tags', { updates });
 
     showSnackbar(
       t('views.tags.appliedTags', {
@@ -570,8 +567,6 @@ async function applySelected() {
       error instanceof Error ? error.message : t('views.tags.failedToApplyTags'),
       'error'
     );
-  } finally {
-    applying.value = false;
   }
 }
 </script>

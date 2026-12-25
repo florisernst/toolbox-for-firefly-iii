@@ -131,6 +131,14 @@
               </span>
             </div>
             <div class="d-flex align-center justify-space-between">
+              <span class="text-body-2 text-medium-emphasis">{{ t('settings.timeout') }}</span>
+              <span class="text-body-2">
+                {{
+                  t('settings.seconds', { count: appStore.status?.fireflyTimeoutSeconds ?? '–' })
+                }}
+              </span>
+            </div>
+            <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">{{ t('common.labels.status') }}</span>
               <v-chip
                 size="small"
@@ -187,6 +195,12 @@
                 }}</span>
               </div>
             </template>
+            <div v-if="appStore.hasAI" class="d-flex align-center justify-space-between">
+              <span class="text-body-2 text-medium-emphasis">{{ t('settings.timeout') }}</span>
+              <span class="text-body-2">
+                {{ t('settings.seconds', { count: appStore.status?.aiTimeoutSeconds ?? '–' }) }}
+              </span>
+            </div>
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">{{ t('common.labels.status') }}</span>
               <v-chip size="small" variant="tonal" :color="appStore.hasAI ? 'success' : 'warning'">
@@ -307,6 +321,37 @@
 
       <ExtensionsCard />
 
+      <!-- Requests -->
+      <v-card rounded="lg">
+        <v-card-title class="d-flex align-center">
+          <v-avatar color="secondary" size="32" variant="tonal" class="mr-3">
+            <v-icon size="18">mdi-timer-outline</v-icon>
+          </v-avatar>
+          {{ t('settings.requests') }}
+        </v-card-title>
+
+        <v-card-text>
+          <v-text-field
+            :key="timeoutFieldKey"
+            :model-value="appStore.requestTimeoutSeconds"
+            type="number"
+            :min="MIN_REQUEST_TIMEOUT_SECONDS"
+            :max="MAX_REQUEST_TIMEOUT_SECONDS"
+            :label="t('settings.requestTimeout')"
+            :hint="
+              t('settings.requestTimeoutHint', {
+                min: MIN_REQUEST_TIMEOUT_SECONDS,
+                max: MAX_REQUEST_TIMEOUT_SECONDS,
+              })
+            "
+            persistent-hint
+            prepend-inner-icon="mdi-timer-outline"
+            density="comfortable"
+            @change="saveRequestTimeout"
+          />
+        </v-card-text>
+      </v-card>
+
       <!-- About -->
       <v-card rounded="lg">
         <v-card-title class="d-flex align-center">
@@ -404,6 +449,7 @@ import { useAppStore } from '../stores/app';
 import { useAuthStore } from '../stores/auth';
 import { ExtensionsCard } from '../components/common';
 import { useSnackbar } from '../composables';
+import { MAX_REQUEST_TIMEOUT_SECONDS, MIN_REQUEST_TIMEOUT_SECONDS } from '../services/api';
 import { themes } from '../config/themes';
 import type { AuthMethod } from '@shared/types/auth';
 
@@ -415,6 +461,15 @@ const { showSnackbar } = useSnackbar();
 
 const loggingOut = ref(false);
 const showPrivacyDialog = ref(false);
+
+const timeoutFieldKey = ref(0);
+
+function saveRequestTimeout(event: Event) {
+  const { value } = event.target as HTMLInputElement;
+  if (value) appStore.requestTimeoutSeconds = Number(value);
+  // Show the value in use, which differs if the input was empty or out of range
+  timeoutFieldKey.value++;
+}
 
 const themeOptions = themes.map((t) => ({
   id: t.id,

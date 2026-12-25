@@ -7,6 +7,7 @@ import {
   asyncHandler,
   badRequest,
   setupSSE,
+  streamBulkUpdate,
   bulkOperationRateLimit,
 } from '../middleware/index.js';
 import { createLogger } from '../utils/logger.js';
@@ -254,13 +255,9 @@ router.post(
     const fireflyApi = getFireflyApi();
     const service = new AISuggestionService(fireflyApi);
 
-    const result = await service.applyCategories(updates);
-
-    res.json({
-      success: true,
-      data: result,
-      message: `Applied ${result.successful.length} categories, ${result.failed.length} failed`,
-    });
+    await streamBulkUpdate(res, updates.length, (onProgress) =>
+      service.applyCategories(updates, onProgress)
+    );
   })
 );
 
@@ -276,13 +273,9 @@ router.post(
     const fireflyApi = getFireflyApi();
     const service = new AISuggestionService(fireflyApi);
 
-    const result = await service.applyTags(updates);
-
-    res.json({
-      success: true,
-      data: result,
-      message: `Applied tags to ${result.successful.length} transactions, ${result.failed.length} failed`,
-    });
+    await streamBulkUpdate(res, updates.length, (onProgress) =>
+      service.applyTags(updates, onProgress)
+    );
   })
 );
 

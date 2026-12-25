@@ -180,7 +180,9 @@
       "anErrorOccurred": "Ein Fehler ist aufgetreten",
       "failedToGetSuggestions": "Fehler beim Abrufen der Vorschläge",
       "failedToMatchTransactions": "Fehler beim Zuordnen der Transaktionen",
-      "failedToApplyDescriptions": "Fehler beim Anwenden der Beschreibungen"
+      "failedToApplyDescriptions": "Fehler beim Anwenden der Beschreibungen",
+      "requestTimeout": "Keine Antwort innerhalb von {seconds} Sekunden. Der Server arbeitet möglicherweise noch daran. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen. Das Zeitlimit lässt sich in den Einstellungen erhöhen.",
+      "connectionLost": "Die Verbindung wurde nach {current} von {total} Änderungen unterbrochen. Der Server macht mit dem Rest weiter. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
     },
     "steps": {
       "dateRange": "Datumsbereich",
@@ -279,7 +281,12 @@
       },
       "install": "{name} im Browser installieren",
       "runsOn": "Läuft auf {websites}"
-    }
+    },
+    "timeout": "Zeitlimit",
+    "seconds": "{count} Sekunden",
+    "requests": "Anfragen",
+    "requestTimeout": "Zeitlimit in Sekunden",
+    "requestTimeoutHint": "Wie lange dieser Browser auf die Toolbox wartet, {min} bis {max} Sekunden. Viele Duplikate auf einmal zu löschen kann jeweils mehrere Sekunden dauern. Das Anwenden von Änderungen zeigt den Fortschritt an und hat kein Zeitlimit."
   },
   "app": {
     "title": "Toolbox for Firefly III"
