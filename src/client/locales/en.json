@@ -162,7 +162,8 @@
       "fireflyTransactionsEmptyTitle": "No unmatched Firefly transactions left",
       "fireflyTransactionsEmptySubtitle": "Everything is either matched already or has been applied.",
       "currentAssignmentsTitle": "Current Manual Matches",
-      "noAssignmentsTitle": "No manual matches yet"
+      "noAssignmentsTitle": "No manual matches yet",
+      "selectedTotal": "Total: {amount}"
     },
     "status": {
       "connected": "Connected",
@@ -429,7 +430,7 @@
         },
         "manualMatch": {
           "title": "Manual Order Match",
-          "subtitle": "Link unmatched orders and transactions"
+          "subtitle": "Link one or more orders to a transaction"
         }
       },
       "uploadTitle": "Upload Amazon Orders JSON",
@@ -444,7 +445,7 @@
       "loadingText": "Fetching Amazon transactions...",
       "alreadyProcessedHint": "Transactions tagged with 'Toolbox for FFIII: Amazon Extender' will be excluded",
       "clickToMatch": "Click 'Match Transactions' to find matches between your Amazon orders and Firefly transactions",
-      "matchedOrder": "Matched Order:",
+      "matchedOrder": "Matched Order(s):",
       "orderItems": "Order Items:",
       "newDescription": "New Description:",
       "newNotes": "New Notes:",
@@ -459,6 +460,7 @@
       "unmatchedSourceEmptyTitle": "No unmatched Amazon orders left",
       "unmatchedSourceEmptySubtitle": "All uploaded orders are already matched or have been applied.",
       "breakdown": {
+        "chargeMatch": "Listed Payment Match",
         "orderIdMatch": "Order ID Match",
         "itemTitleMatch": "Item Title Match"
       }

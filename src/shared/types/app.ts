@@ -132,6 +132,13 @@ export interface AmazonOrderItem {
   itemUrl: string;
 }
 
+/** A payment or refund listed for an order; refunds have a negative amount */
+export interface AmazonOrderTransaction {
+  date: string;
+  amount: number;
+  currency: string;
+}
+
 export interface AmazonOrder {
   orderId: string;
   orderDate: string;
@@ -142,9 +149,17 @@ export interface AmazonOrder {
   detailsUrl: string;
   promotions: AmazonOrderPromotion[];
   totalSavings: number;
+  /** Amount actually charged, if it differs from the total (exporter 1.4.0 and later) */
+  chargedAmount?: number;
+  /** Part of the order paid from the gift card balance */
+  giftCardAmount?: number;
+  /** Only present if the order was exported with transaction details */
+  transactions?: AmazonOrderTransaction[];
 }
 
 export interface ConfidenceBreakdown {
+  /** The amount and date are those of a payment Amazon lists for the order */
+  chargeMatch: number;
   orderIdMatch: number;
   amountMatch: number;
   exactAmountBonus: number;
@@ -155,7 +170,8 @@ export interface ConfidenceBreakdown {
 export interface AmazonMatchResult {
   transactionId: string;
   transaction: FireflyTransactionSplit;
-  matchedOrder: AmazonOrder | null;
+  /** Orders paid with this transaction; empty if there is no match */
+  matchedOrders: AmazonOrder[];
   matchConfidence: number;
   confidenceBreakdown?: ConfidenceBreakdown;
   suggestedDescription: string;
