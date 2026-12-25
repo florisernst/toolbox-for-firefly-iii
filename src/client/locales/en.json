@@ -473,7 +473,7 @@
         },
         "manualMatch": {
           "title": "Manual PayPal Match",
-          "subtitle": "Link unmatched PayPal records and transactions"
+          "subtitle": "Link one or more PayPal records to a transaction"
         }
       },
       "uploadTitle": "Upload PayPal Activity Report",
@@ -489,6 +489,7 @@
       "newDescription": "New Description",
       "newNotes": "New Notes",
       "confidenceBreakdown": {
+        "paymentMatch": "Card or Bank Payment Match:",
         "transactionCode": "Transaction Code:",
         "bankReference": "Bank Reference:",
         "amountMatch": "Amount Match:",

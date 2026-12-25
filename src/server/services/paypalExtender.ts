@@ -1,14 +1,17 @@
 import { FireflyApiClient } from '../clients/firefly.js';
-import { parseAmount } from '../utils/amountParser.js';
 import { createLogger } from '../utils/logger.js';
-import type { FireflyTransaction } from '../../shared/types/firefly.js';
+import { daysBetween, getSignedCents, toCents } from '../utils/matching.js';
+import { appendNotes } from '../utils/notes.js';
+import type { FireflyTransaction, FireflyTransactionSplit } from '../../shared/types/firefly.js';
 import type {
+  PayPalPayment,
   PayPalTransaction,
   PayPalMatchResult,
   PayPalConfidenceBreakdown,
   BulkUpdateResult,
 } from '../../shared/types/app.js';
 import { createPayPalMatchResult } from '../../shared/utils/extenderMatching.js';
+import { linkPayPalPayments, mentionsPayee, parsePayPalAmount } from './paypalPayments.js';
 
 const logger = createLogger('PayPalExtender');
 
@@ -106,7 +109,29 @@ const CSV_HEADER_MAP: Record<string, keyof PayPalTransaction> = {
   Prämienpunkte: 'rewardPoints',
 };
 
+interface PayPalMatch {
+  ppTransaction: PayPalTransaction;
+  confidence: number;
+  breakdown: PayPalConfidenceBreakdown;
+}
+
+interface PaymentCandidate extends PayPalMatch {
+  transaction: FireflyTransaction;
+  payment: PayPalPayment;
+}
+
+const sumBreakdown = (breakdown: PayPalConfidenceBreakdown): number =>
+  Math.min(
+    Object.values(breakdown).reduce((sum, value) => sum + value, 0),
+    1
+  );
+
 export class PayPalExtender {
+  private static readonly PAYMENT_MAX_DAYS_EARLY = 1;
+  private static readonly PAYMENT_MAX_DAYS_LATE = 10;
+  // About one day of date proximity
+  private static readonly AMBIGUOUS_PAYMENT_DELTA = 0.01;
+
   private fireflyApi: FireflyApiClient;
   private paypalTransactions: PayPalTransaction[] = [];
   private cachedFireflyTransactions: FireflyTransaction[] | null = null;
@@ -157,7 +182,7 @@ export class PayPalExtender {
     const headers = lines[0];
     const mappedHeaders = headers.map((h) => CSV_HEADER_MAP[h.trim()] || h.trim());
 
-    const transactions: PayPalTransaction[] = [];
+    const rows: PayPalTransaction[] = [];
 
     for (let i = 1; i < lines.length; i++) {
       const values = lines[i];
@@ -188,21 +213,16 @@ export class PayPalExtender {
             'campaignDiscount',
           ].includes(key)
         ) {
-          transaction[key] = parseAmount(value);
+          transaction[key] = parsePayPalAmount(value);
         } else {
           transaction[key] = value;
         }
       }
 
-      const typedTransaction = transaction as unknown as PayPalTransaction;
-
-      // Only include completed transactions with actual amounts
-      if (typedTransaction.status === 'Abgeschlossen' && typedTransaction.gross !== 0) {
-        transactions.push(typedTransaction);
-      }
+      rows.push(transaction as unknown as PayPalTransaction);
     }
 
-    return transactions;
+    return linkPayPalPayments(rows);
   }
 
   /**
@@ -364,7 +384,7 @@ export class PayPalExtender {
       transactions = this.cachedFireflyTransactions;
     } else {
       logger.debug('Fetching transactions from Firefly III');
-      transactions = await this.fireflyApi.getAllTransactions(startDate, endDate, 'withdrawal');
+      transactions = await this.fireflyApi.getAllTransactions(startDate, endDate);
       logger.info(`Fetched ${transactions.length} total transactions`);
       // Cache for potential reuse
       this.cachedFireflyTransactions = transactions;
@@ -375,6 +395,9 @@ export class PayPalExtender {
     const filtered = transactions.filter((t) => {
       const split = t.attributes.transactions[0];
       if (!split) return false;
+
+      // Deposits can be refunds
+      if (split.type !== 'withdrawal' && split.type !== 'deposit') return false;
 
       const description = split.description.toLowerCase();
       const destination = split.destination_name?.toLowerCase() || '';
@@ -437,6 +460,8 @@ export class PayPalExtender {
       },
     };
 
+    const matches = this.findMatches(transactions);
+
     for (let i = 0; i < transactions.length; i++) {
       const transaction = transactions[i];
       const split = transaction.attributes.transactions[0];
@@ -454,35 +479,13 @@ export class PayPalExtender {
         };
       }
 
-      const amount = Math.abs(parseFloat(split.amount));
-      const transactionDate = new Date(split.date);
-
-      // Try to find matching PayPal transaction
-      let bestMatch: PayPalTransaction | null = null;
-      let bestConfidence = 0;
-      let bestBreakdown: PayPalConfidenceBreakdown | undefined = undefined;
-
-      for (const ppTransaction of this.paypalTransactions) {
-        const { confidence, breakdown } = this.calculateMatchConfidence(
-          amount,
-          transactionDate,
-          split.description,
-          ppTransaction
-        );
-
-        if (confidence > bestConfidence && confidence > 0.5) {
-          bestConfidence = confidence;
-          bestMatch = ppTransaction;
-          bestBreakdown = breakdown;
-        }
-      }
-
+      const match = matches.get(transaction);
       const result: PayPalMatchResult = createPayPalMatchResult({
         transactionId: transaction.id,
         transaction: split,
-        matchedPayPalTransaction: bestMatch,
-        matchConfidence: bestConfidence,
-        confidenceBreakdown: bestBreakdown,
+        matchedPayPalTransactions: match ? [match.ppTransaction] : [],
+        matchConfidence: match?.confidence,
+        confidenceBreakdown: match?.breakdown,
         matchMethod: 'automatic',
       });
 
@@ -515,6 +518,161 @@ export class PayPalExtender {
   }
 
   /**
+   * Match on the card and bank payments first, as those are what the statement shows. Whatever
+   * is left is compared with the PayPal transactions themselves.
+   */
+  private findMatches(transactions: FireflyTransaction[]): Map<FireflyTransaction, PayPalMatch> {
+    const { matches, ambiguous } = this.matchPayments(transactions);
+
+    const used = new Set<PayPalTransaction>();
+    for (const [transaction, { ppTransaction }] of matches) {
+      if (transaction.attributes.transactions[0].type === 'withdrawal') used.add(ppTransaction);
+    }
+
+    for (const transaction of transactions) {
+      const split = transaction.attributes.transactions[0];
+      if (!split || matches.has(transaction) || ambiguous.has(transaction)) continue;
+
+      const match = this.matchPayPalTransaction(
+        split,
+        this.paypalTransactions.filter((ppTransaction) => !used.has(ppTransaction))
+      );
+      if (match) {
+        matches.set(transaction, match);
+        used.add(match.ppTransaction);
+      }
+    }
+
+    return matches;
+  }
+
+  /**
+   * Assign each card or bank payment to at most one transaction, most likely pairs first.
+   */
+  private matchPayments(transactions: FireflyTransaction[]): {
+    matches: Map<FireflyTransaction, PayPalMatch>;
+    ambiguous: Set<FireflyTransaction>;
+  } {
+    const candidates: PaymentCandidate[] = [];
+    for (const transaction of transactions) {
+      const split = transaction.attributes.transactions[0];
+      if (!split) continue;
+
+      for (const ppTransaction of this.paypalTransactions) {
+        for (const payment of ppTransaction.payments ?? []) {
+          const breakdown = this.scorePayment(split, ppTransaction, payment);
+          if (breakdown) {
+            candidates.push({
+              transaction,
+              ppTransaction,
+              payment,
+              breakdown,
+              confidence: sumBreakdown(breakdown),
+            });
+          }
+        }
+      }
+    }
+    candidates.sort((a, b) => b.confidence - a.confidence);
+
+    const matches = new Map<FireflyTransaction, PayPalMatch>();
+    const usedPayments = new Set<PayPalPayment>();
+    const ambiguous = new Set<FireflyTransaction>();
+
+    for (const { transaction, ppTransaction, payment, confidence, breakdown } of candidates) {
+      if (matches.has(transaction) || ambiguous.has(transaction) || usedPayments.has(payment)) {
+        continue;
+      }
+
+      // Equal payments to the same payee are interchangeable, so the closest date is good enough
+      const hasRival = candidates.some(
+        (other) =>
+          other.transaction === transaction &&
+          !usedPayments.has(other.payment) &&
+          other.ppTransaction.name !== ppTransaction.name &&
+          confidence - other.confidence <= PayPalExtender.AMBIGUOUS_PAYMENT_DELTA
+      );
+      if (hasRival) {
+        ambiguous.add(transaction);
+        continue;
+      }
+
+      matches.set(transaction, { ppTransaction, confidence, breakdown });
+      usedPayments.add(payment);
+    }
+
+    return { matches, ambiguous };
+  }
+
+  private scorePayment(
+    split: FireflyTransactionSplit,
+    ppTransaction: PayPalTransaction,
+    payment: PayPalPayment
+  ): PayPalConfidenceBreakdown | null {
+    if (split.currency_code !== payment.currency) return null;
+    if (getSignedCents(split) !== toCents(payment.amount)) return null;
+
+    // The booking date trails the payment by some days, the receipt date (if imported) does not
+    const bookingDelay = daysBetween(payment.date, split.date);
+    if (
+      bookingDelay < -PayPalExtender.PAYMENT_MAX_DAYS_EARLY ||
+      bookingDelay > PayPalExtender.PAYMENT_MAX_DAYS_LATE
+    ) {
+      return null;
+    }
+    const distance = Math.min(
+      Math.abs(split.due_date ? daysBetween(payment.date, split.due_date) : bookingDelay),
+      PayPalExtender.PAYMENT_MAX_DAYS_LATE
+    );
+
+    const description = split.description.toLowerCase();
+    const { transactionCode, bankReference, name } = ppTransaction;
+    const hasCode = !!transactionCode && description.includes(transactionCode.toLowerCase());
+    const hasReference =
+      !hasCode && !!bankReference && description.includes(bankReference.toLowerCase());
+
+    return {
+      paymentMatch: 0.3,
+      transactionCodeMatch: hasCode ? 0.7 : 0,
+      bankReferenceMatch: hasReference ? 0.7 : 0,
+      amountMatch: 0.3,
+      exactAmountBonus: 0.1,
+      dateProximity: 0.1 * (1 - distance / (PayPalExtender.PAYMENT_MAX_DAYS_LATE + 1)),
+      nameMatch: mentionsPayee(split.description, name) ? 0.05 : 0,
+    };
+  }
+
+  /**
+   * Find the PayPal transaction that fits a single Firefly transaction best.
+   */
+  private matchPayPalTransaction(
+    split: FireflyTransactionSplit,
+    ppTransactions: PayPalTransaction[]
+  ): PayPalMatch | null {
+    const amount = Math.abs(parseFloat(split.amount));
+    const transactionDate = new Date(split.date);
+    let best: PayPalMatch | null = null;
+
+    for (const ppTransaction of ppTransactions) {
+      const { confidence, breakdown } = this.calculateMatchConfidence(
+        amount,
+        transactionDate,
+        split.description,
+        ppTransaction
+      );
+      if (confidence <= 0.5) continue;
+
+      // Without a listed payment, a deposit must name the PayPal transaction
+      const hasIdMatch = breakdown.transactionCodeMatch > 0 || breakdown.bankReferenceMatch > 0;
+      if (split.type === 'deposit' && !hasIdMatch) continue;
+
+      if (!best || confidence > best.confidence) best = { ppTransaction, confidence, breakdown };
+    }
+
+    return best;
+  }
+
+  /**
    * Calculate match confidence between Firefly and PayPal transaction
    */
   private calculateMatchConfidence(
@@ -524,6 +682,7 @@ export class PayPalExtender {
     ppTransaction: PayPalTransaction
   ): { confidence: number; breakdown: PayPalConfidenceBreakdown } {
     const breakdown: PayPalConfidenceBreakdown = {
+      paymentMatch: 0,
       transactionCodeMatch: 0,
       bankReferenceMatch: 0,
       amountMatch: 0,
@@ -590,17 +749,7 @@ export class PayPalExtender {
       }
     }
 
-    const confidence = Math.min(
-      breakdown.transactionCodeMatch +
-        breakdown.bankReferenceMatch +
-        breakdown.amountMatch +
-        breakdown.exactAmountBonus +
-        breakdown.dateProximity +
-        breakdown.nameMatch,
-      1
-    );
-
-    return { confidence, breakdown };
+    return { confidence: sumBreakdown(breakdown), breakdown };
   }
 
   /**
@@ -659,7 +808,7 @@ export class PayPalExtender {
         };
 
         if (match.newNotes) {
-          updateData.notes = match.newNotes;
+          updateData.notes = appendNotes(currentSplit?.notes, match.newNotes);
         }
 
         await this.fireflyApi.updateTransaction(match.transactionId, match.journalId, updateData);

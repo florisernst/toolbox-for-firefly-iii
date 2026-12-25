@@ -257,7 +257,7 @@ router.post(
       excludeProcessed
     );
 
-    const matchedCount = matches.filter((m) => m.matchedPayPalTransaction).length;
+    const matchedCount = matches.filter((m) => m.matchedPayPalTransactions.length > 0).length;
     logger.info(`Matched ${matchedCount}/${matches.length} transactions with PayPal data`);
 
     res.json({
