@@ -119,7 +119,7 @@
                       }}
                     </div>
                   </div>
-                  <UserScriptList class="mt-3" />
+                  <UserScriptList output="csv" class="mt-3" />
                 </v-card-text>
               </v-card>
             </v-col>

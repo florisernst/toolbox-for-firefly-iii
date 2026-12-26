@@ -292,7 +292,7 @@
     "categories": "KI-Kategorievorschläge",
     "tags": "KI-Tag-Vorschläge",
     "amazon": "Amazon-Bestellerweiterung",
-    "purchases": "Einkaufs-Erweiterung",
+    "purchases": "Zahlungsdienstleister",
     "converter": "CSV-Importeur",
     "fints": "FinTS-Importeur",
     "settings": "Einstellungen",
@@ -713,7 +713,7 @@
         }
       },
       "acceptLabel": "PayPal-Aktivitätsbericht (.csv) oder Einkaufsdateien (.json), auch mehrere auf einmal",
-      "uploadFileToPreview": "Laden Sie einen PayPal-Aktivitätsbericht oder eine Einkaufsdatei hoch, um eine Vorschau zu sehen",
+      "uploadFileToPreview": "PayPal-Berichte werden direkt gelesen. Jeder andere Zahlungsdienstleister funktioniert ebenso, sobald seine Einkäufe als Datei im Standardformat vorliegen, zum Beispiel aus einem Benutzerskript.",
       "skippedFiles": "Einige Dateien konnten nicht gelesen werden:",
       "preview": "Einkäufe",
       "count": "{count} Einkäufe",

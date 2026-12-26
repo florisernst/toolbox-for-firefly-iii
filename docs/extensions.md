@@ -88,7 +88,7 @@ Some banks and shops offer no usable export. A user script adds one to their web
 ### Install one
 
 1. Install the user script manager. Chrome may also need **Allow User Scripts** switched on in the details of the extension.
-2. Add the file to the extensions. It then appears on the pages Settings, CSV Importer and Purchase Extender.
+2. Add the file to the extensions. It then appears on the Settings page, and on the page that reads its files: CSV Importer or Payment Service Providers.
 3. Click its button there and confirm in the user script manager.
 
 `APP_URL` or `CORS_ORIGINS` has to contain the address you open the toolbox with. Otherwise the script can only save files. The toolbox delivers scripts without a login, because user script managers do not have one, so do not write passwords or other private data into a script.
@@ -96,6 +96,13 @@ Some banks and shops offer no usable export. A user script adds one to their web
 ### Write one
 
 The header needs `@name`, `@version` and `@match`. Raise `@version` with every change, otherwise installed scripts are not updated.
+
+`@toolbox` says what the script makes, so that it is offered on the right page. Use two lines if it makes both. A script without it is offered on both pages.
+
+```js
+// @toolbox      csv
+// @toolbox      purchases
+```
 
 When the toolbox delivers a script, it adds `@updateURL` and `@downloadURL`, and a `@match` for its own pages. It also writes its address into this line, which has to look exactly like this:
 
@@ -112,7 +119,7 @@ To pass a file on to the toolbox:
 | Page | Path | Message of the page | Answer |
 |------|------|---------------------|--------|
 | CSV Importer | `/converter` | `{ type: 'csv-importer-ready' }` | `{ type: 'csv-import', name: 'loans.csv', csv: '...' }` |
-| Purchase Extender | `/purchases` | `{ type: 'purchase-extender-ready' }` | `{ type: 'purchases-import', name: 'purchases.json', purchases: '...' }` |
+| Payment Service Providers | `/purchases` | `{ type: 'purchase-extender-ready' }` | `{ type: 'purchases-import', name: 'purchases.json', purchases: '...' }` |
 
 `purchases` is the text of a [purchase file](#purchase-files).
 
@@ -120,7 +127,7 @@ The CSV Importer assigns all columns if an [import profile](#import-profiles) re
 
 ## Purchase files
 
-The [Purchase Extender](../README.md#purchase-extender) reads purchases of any payment service or shop from a JSON file, for example one written by a user script. These files are uploaded on its page and not installed.
+The page [Payment Service Providers](../README.md#payment-service-providers) reads purchases of any payment service or shop from a JSON file, for example one written by a user script. These files are uploaded on its page and not installed.
 
 ```json
 {
