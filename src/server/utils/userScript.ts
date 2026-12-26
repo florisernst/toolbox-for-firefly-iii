@@ -1,9 +1,12 @@
+import { USER_SCRIPT_OUTPUTS, type UserScriptOutput } from '../../shared/types/extensions.js';
+
 /** Fields between "// ==UserScript==" and "// ==/UserScript==" */
 export interface UserScriptHeader {
   name: string;
   description?: string;
   /** Websites that the script runs on */
   matches: string[];
+  outputs?: UserScriptOutput[];
 }
 
 const HEADER = /^\/\/ ==UserScript==\s*$([\s\S]*?)^\/\/ ==\/UserScript==\s*$/m;
@@ -25,7 +28,20 @@ export function parseUserScript(script: string): UserScriptHeader {
   if (!name) throw new Error('The header of the user script has no @name');
   if (!VERSION_LINE.test(header)) throw new Error('The header of the user script has no @version');
   if (matches.length === 0) throw new Error('The header of the user script has no @match');
-  return { name, matches, ...(description && { description }) };
+
+  const outputs = valuesOf('toolbox').map((value) => {
+    const output = USER_SCRIPT_OUTPUTS.find((known) => known === value);
+    if (!output) {
+      throw new Error(`Unknown "@toolbox ${value}", use one of: ${USER_SCRIPT_OUTPUTS.join(', ')}`);
+    }
+    return output;
+  });
+  return {
+    name,
+    matches,
+    ...(description && { description }),
+    ...(outputs.length > 0 && { outputs }),
+  };
 }
 
 /**

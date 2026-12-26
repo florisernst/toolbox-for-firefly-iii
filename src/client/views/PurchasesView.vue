@@ -28,7 +28,7 @@
             @upload="uploadFiles"
           />
 
-          <UserScriptList class="flex-0-0" />
+          <UserScriptList output="purchases" class="flex-0-0" />
 
           <v-alert
             v-if="skippedFiles.length > 0"

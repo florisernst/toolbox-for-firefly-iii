@@ -3,6 +3,10 @@ import type { ConverterConfig } from './converter.js';
 /** Files that add support for a bank or shop without changing the toolbox */
 export type ExtensionType = 'importProfile' | 'userScript';
 
+/** Files that a user script makes: for the CSV Importer, or with purchases of a payment service */
+export const USER_SCRIPT_OUTPUTS = ['csv', 'purchases'] as const;
+export type UserScriptOutput = (typeof USER_SCRIPT_OUTPUTS)[number];
+
 export interface ExtensionInfo {
   /** File name in the extensions directory */
   file: string;
@@ -11,6 +15,8 @@ export interface ExtensionInfo {
   description?: string;
   /** Websites that a user script runs on */
   matches?: string[];
+  /** What a user script makes, if it says so. It is offered on the pages that read this. */
+  outputs?: UserScriptOutput[];
   /** Why the file cannot be used */
   error?: string;
 }

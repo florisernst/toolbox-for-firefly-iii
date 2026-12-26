@@ -41,6 +41,16 @@ describe('parseUserScript', () => {
     expect(parseUserScript(SCRIPT.replace(/\n/g, '\r\n')).name).toBe('Example Bank Exporter');
   });
 
+  it('reads what the script makes', () => {
+    const withOutputs = (...values: string[]) =>
+      SCRIPT.replace(
+        '// ==/UserScript==',
+        [...values.map((value) => `// @toolbox      ${value}`), '// ==/UserScript=='].join('\n')
+      );
+    expect(parseUserScript(withOutputs('csv', 'purchases')).outputs).toEqual(['csv', 'purchases']);
+    expect(() => parseUserScript(withOutputs('pdf'))).toThrow('@toolbox pdf');
+  });
+
   it.each(['name', 'version', 'match'])('refuses scripts without @%s', (key) => {
     const script = SCRIPT.replace(new RegExp(`// @${key} .*\n`), '');
     expect(() => parseUserScript(script)).toThrow(`@${key}`);

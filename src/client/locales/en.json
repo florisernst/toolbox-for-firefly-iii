@@ -299,7 +299,7 @@
     "categories": "AI Category Suggestions",
     "tags": "AI Tag Suggestions",
     "amazon": "Amazon Order Extender",
-    "purchases": "Purchase Extender",
+    "purchases": "Payment Service Providers",
     "converter": "CSV Importer",
     "fints": "FinTS Importer",
     "settings": "Settings",
@@ -720,7 +720,7 @@
         }
       },
       "acceptLabel": "PayPal activity report (.csv) or purchase files (.json), several at once",
-      "uploadFileToPreview": "Upload a PayPal activity report or a purchase file to see a preview",
+      "uploadFileToPreview": "PayPal reports are read directly. Any other payment service provider works as well once its purchases are in a file of the standard format, for example from a user script.",
       "skippedFiles": "Some files could not be read:",
       "preview": "Purchases",
       "count": "{count} purchases",

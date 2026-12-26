@@ -14,7 +14,9 @@ interface ExtensionKind {
   type: ExtensionType;
   suffix: string;
   /** Throws if the content cannot be used */
-  describe: (content: string) => Pick<ExtensionInfo, 'name' | 'description' | 'matches'>;
+  describe: (
+    content: string
+  ) => Pick<ExtensionInfo, 'name' | 'description' | 'matches' | 'outputs'>;
 }
 
 const KINDS: ExtensionKind[] = [

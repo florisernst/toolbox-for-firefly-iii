@@ -33,7 +33,7 @@ Web automation suite for [Firefly III](https://firefly-iii.org). Includes tools 
     - [AI Category Suggestions](#ai-category-suggestions)
     - [AI Tag Suggestions](#ai-tag-suggestions)
     - [Amazon Order Extender](#amazon-order-extender)
-    - [Purchase Extender](#purchase-extender)
+    - [Payment Service Providers](#payment-service-providers)
     - [CSV Importer](#csv-importer)
     - [FinTS Importer](#fints-importer)
   - [Installation](#installation)
@@ -79,9 +79,20 @@ Recommends tags for transactions based on description analysis and your existing
 
 Enriches transactions with Amazon order details (item names, IDs). Requires JSON export from the [Order History Exporter for Amazon](https://github.com/xenolphthalein/order-history-exporter-for-amazon) extension. Matches the payments listed for each order, including combined and partial payments and refunds. Orders without payment details are matched by total and date, so enable the transaction details option when exporting.
 
-### Purchase Extender
+### Payment Service Providers
 
-Payment services hide what was bought: the bank statement only names the service. The Purchase Extender adds shop, items and order numbers to these transactions. It reads PayPal activity reports, and [purchase files](docs/extensions.md#purchase-files) for all other services. Several files can be loaded at once, and further uploads are added.
+The bank statement of a payment with PayPal, Klarna or a similar service often only names the service. This tool adds the shop, items and order numbers to these transactions.
+
+**Any payment service provider is supported if its purchases are available in one standard format:**
+
+| Provider | Source |
+|----------|--------|
+| PayPal | Built in: upload the activity report (CSV) as it is |
+| All others | A [purchase file](docs/extensions.md#purchase-files): a small, documented JSON format |
+
+The toolbox does not need to know the provider. The file names it, and says how its payments appear on the bank statement. Matching, preview and tags work the same for all of them. Such a file can come from a [user script](docs/extensions.md#user-scripts) that adds an export to the website of the provider, or from any other program. Scripts that you have added as extensions are offered on the page.
+
+Several files of different providers can be loaded at once, and further uploads are added.
 
 Every match shows its confidence and the new description and notes. Only what you select and apply is written to Firefly III. Transactions are tagged so that they can be skipped next time. A warning shows other payments with the same reference, which can reveal purchases that were paid twice.
 
