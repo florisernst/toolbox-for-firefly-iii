@@ -12,12 +12,19 @@
         {{ t('settings.extensions.description') }}
       </p>
 
-      <v-list v-if="extensions.length > 0" density="compact">
+      <v-list
+        v-if="extensions.length > 0"
+        density="compact"
+        border
+        rounded="lg"
+        elevation="0"
+        class="extension-list py-0 mb-4"
+      >
         <v-list-item
           v-for="extension in extensions"
           :key="extension.file"
           :title="extension.name"
-          class="px-0"
+          class="px-4 py-2"
         >
           <template #subtitle>
             <span v-if="extension.error" class="text-error">{{ extension.error }}</span>
@@ -138,6 +145,10 @@ onMounted(() => loadExtensions().catch(() => undefined));
 </script>
 
 <style scoped>
+.extension-list .v-list-item + .v-list-item {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
 /* Show the websites of a user script completely */
 :deep(.v-list-item-subtitle) {
   display: block;
